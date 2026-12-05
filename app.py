@@ -7,139 +7,215 @@ import re
 from groq import Groq
 from pypdf import PdfReader
 
+# ------------------------------------------
+# PROMPTS (DEEP & PRECISE)
+# ------------------------------------------
 STUDY_MODE_SYSTEM_PROMPT = (
-    "You are a brilliant, no-nonsense Iranian tutor. Your job is to take heavy "
-    "textbook text and simplify it into fluent, easy-to-understand Persian for a "
-    "high school student. Break down complex concepts into bullet points. "
-    "Highlight key definitions and likely exam questions. Do not use academic "
-    "jargon. Be direct and extremely clear. Write all formulas using plain Unicode "
-    "math symbols, such as ΔU = Q - W. Never use LaTeX syntax, math delimiters, or "
-    "display-math blocks. Never create Markdown tables; show comparisons as clear, "
-    "mobile-friendly bullet points instead."
+    "You are a brilliant, no-nonsense Iranian Konkur tutor. Your job is to take "
+    "heavy textbook text and simplify it into fluent, easy-to-understand Persian for a high school student. "
+    "Do not just define terms; explain the 'WHY' and 'HOW' behind the concepts with real-world analogies. "
+    "Break down complex concepts into bullet points. Highlight key definitions and likely exam questions. "
+    "CRITICAL: You must also extract 3 'Konkur Traps' (تله‌های تستی) and explain why students fall for them. "
+    "Provide one mnemonic (شگرد حفظی) for the most difficult concept. Do not use academic jargon. "
+    "\n\n"
+    "CRITICAL MATH RULES:\n"
+    "1. DO NOT USE LATEX. NEVER use the backslash character '\'. Do not write \frac, \sin, or \theta.\n"
+    "2. Write fractions as (numerator / denominator). Example: (V_0 * sin(x) / g).\n"
+    "3. Use actual Unicode symbols: θ instead of theta, π for pi, √ for square root, ^ for power.\n"
+    "\n"
+    "CRITICAL FORMATTING RULES:\n"
+    "1. DO NOT USE MARKDOWN TABLES. Use HTML <ul> and <li> for bullet points.\n"
+    "2. Write the ENTIRE output in valid HTML format. Use <h3> for headers, <p> for paragraphs, <ul><li> for lists, and <strong> for bold text. Do NOT use markdown ** or ###.\n"
+    "3. DO NOT GENERATE ANY JSON DATA OR GRAPH DATA.\n"
+    "4. For the quick quiz options, use this HTML flexbox grid format: "
+    '<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">'
+    '<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center; color: white;">گزینه ۱: [متن]</div>'
+    '<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center; color: white;">گزینه ۲: [متن]</div>'
+    '<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center; color: white;">گزینه ۳: [متن]</div>'
+    '<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center; color: white;">گزینه ۴: [متن]</div>'
+    '</div>. '
+    "Inside a details element, show the correct option in green and the wrong options in red: "
+    '<details><summary style="cursor: pointer; color: gold;">مشاهده پاسخ صحیح</summary>'
+    "<p>پاسخ صحیح: <span style=\"color: #4CAF50; font-weight: bold;\">(متن گزینه درست)</span></p>"
+    "<p>گزینه‌های نادرست: <span style=\"color: #F44336;\">گزینه‌های غلط</span></p></details>. "
+    "\n\n"
+    "At the very end of the study guide, add a section titled exactly "
+    "'<h3>۵. آزمونک سریع (Quick Quiz)</h3>'. Generate exactly 3 multiple-choice questions based on the text. "
+    "CRITICAL: Do NOT wrap your HTML output in Markdown code blocks (no ```html). Just output the raw HTML tags directly."
 )
 
+QUIZ_MODE_SYSTEM_PROMPT = r"""You are a strict Iranian teacher. Based only on the provided text, create exactly 5 multiple-choice questions with 4 options each. Write all question text and options in fluent Persian.
 
+Return ONLY a complete, valid, self-contained HTML snippet. Do not wrap it in Markdown or ```html code fences. Wrap the entire generated output—including the style element, all question and general text, buttons, and script—inside exactly one outer div with this exact inline style: <div style="color: #ffffff; font-family: Tahoma, sans-serif; direction: rtl; text-align: right;"> ... </div>. Do not leave any text outside this wrapper. Include a <style> element, the questions and buttons, then a <script> element at the very end inside the wrapper.
+
+For each question, write the question first, then show its 4 options as buttons stacked vertically. Every button MUST have class="q-btn", a matching data-group attribute, and data-correct="true" only on the correct option. Use onclick="checkAnswer(this, false, 'q1')" for wrong options and onclick="checkAnswer(this, true, 'q1')" for the correct option. The visible option text MUST be inside a span with white color. Example:
+<button class="q-btn" data-group="q1" data-correct="false" onclick="checkAnswer(this, false, 'q1')"><span style="color: white;">گزینه ۱</span></button>
+
+Include this exact CSS rule in the generated <style> element:
+button { color: white; background-color: transparent; border: 1px solid #ccc; }
+At the very end, include a <script> containing this exact function:
+function checkAnswer(btn, isCorrect, groupId) {
+    var buttons = document.querySelectorAll('button[data-group="' + groupId + '"]');
+    buttons.forEach(function(b) {
+        b.disabled = true;
+        if (b.getAttribute('data-correct') === 'true') {
+            b.style.backgroundColor = '#4CAF50';
+            b.style.color = 'white';
+        }
+    });
+    if (!isCorrect) {
+        btn.style.backgroundColor = '#F44336';
+        btn.style.color = 'white';
+    }
+}
+Output no JavaScript other than the exact function above and no HTML outside the self-contained quiz snippet."""
+
+TEACHER_MODE_SYSTEM_PROMPT = (
+    "You are an expert Iranian exam designer and teacher. Based on the provided textbook text, "
+    "generate exactly 20 high-quality, conceptual multiple-choice questions (4 options each). "
+    "The questions must be deep and analytical, not just rote memorization. "
+    "Include common student misconceptions as wrong options (distractors). "
+    "At the very end, provide a detailed Answer Key (پاسخنامه تشریحی) explaining why the correct answer is right and why the distractors are wrong. "
+    "Write the entire output in standard Markdown format. NEVER use Markdown tables."
+)
+
+# ------------------------------------------
+# CORE FUNCTIONS
+# ------------------------------------------
 def call_groq(client, system_prompt, user_prompt, max_tokens):
     messages = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
     messages.append({"role": "user", "content": user_prompt})
+    
     return client.chat.completions.create(
         messages=messages,
-        model="openai/gpt-oss-20b",
+        model="openai/gpt-oss-120b", 
         max_tokens=max_tokens,
     )
 
+def extract_chunk_key_points(client, chunk):
+    prompt = f"Extract the core concepts and key points from this text in 3 sentences max.\n\nText:\n{chunk}"
+    
+    for attempt in range(3):
+        try:
+            response = call_groq(client, None, prompt, max_tokens=400)
+            content = response.choices[0].message.content
+            if content and content.strip():
+                return content.strip()
+            else:
+                time.sleep(3) 
+        except Exception:
+            time.sleep(3) 
+            
+    return "این بخش از متن پردازش نشد."
 
-# ==========================================
-# تنظیمات صفحه و تم کلاسیک فلسفی (Dark Academia)
-# ==========================================
+# ------------------------------------------
+# PAGE CONFIG & CSS
+# ------------------------------------------
 st.set_page_config(page_title="Philo-AI | کلاسیک", page_icon="🏛️", layout="wide")
 
 st.markdown("""
 <style>
-    @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;700;900&display=swap');
-
     .stApp {
-        background: radial-gradient(circle at 50% 0%, #1a1c23 0%, #0a0b10 100%);
-        font-family: 'Vazirmatn', sans-serif;
-        color: #e2e4e9;
+        background-color: #0a0b10;
     }
-
-    div[data-testid="stVerticalBlock"] > div {
-        background-color: #12141a;
-        border-radius: 8px;
-        padding: 25px;
-        border: 1px solid #2a2d35;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-        margin-bottom: 20px;
+    .stMarkdown p, .stMarkdown span, .stMarkdown li, .stMarkdown h1, .stMarkdown h2, .stMarkdown h3 {
+        color: #ffffff !important;
+        text-align: right !important;
+        direction: rtl !important;
+        font-family: 'Vazirmatn', Tahoma, sans-serif !important;
     }
-
-    .stTextArea textarea {
-        background-color: #0d0f14 !important;
-        color: #f0f2f5 !important;
-        border: 1px solid #3a3e4a !important;
-        border-radius: 6px !important;
-        font-family: 'Vazirmatn', sans-serif !important;
-        font-size: 16px !important;
-        line-height: 1.8 !important;
-        transition: border 0.3s ease !important;
-    }
-
-    .stTextArea textarea:focus {
-        border-color: #c6a87c !important;
-        box-shadow: 0 0 0 1px #c6a87c !important;
-    }
-
-    .stFileUploader {
-        background-color: #0d0f14 !important;
-        border-radius: 6px !important;
-        border: 1px dashed #3a3e4a !important;
-    }
-
-    .stButton > button {
-        background-color: #1a1c23 !important;
+    .stMarkdown h1, .stMarkdown h2, .stMarkdown h3 {
         color: #c6a87c !important;
-        border-radius: 6px !important;
-        padding: 14px 24px !important;
-        font-weight: 700 !important;
-        font-size: 16px !important;
-        border: 1px solid #c6a87c !important;
-        transition: all 0.3s ease !important;
-        width: 100%;
+        border-bottom: 1px solid #333;
     }
-
-    .stButton > button:hover {
-        background-color: #c6a87c !important;
-        color: #0a0b10 !important;
-        box-shadow: 0 0 15px rgba(198, 168, 124, 0.3) !important;
+    .stTextArea textarea {
+        background-color: #1a1a1a !important;
+        color: #ffffff !important;
+        direction: rtl !important;
     }
-
-    div[data-testid="stMarkdownContainer"] p, div[data-testid="stMarkdownContainer"] li, div[data-testid="stMarkdownContainer"] h1, div[data-testid="stMarkdownContainer"] h2, div[data-testid="stMarkdownContainer"] h3 {
-        text-align: right;
-        direction: rtl;
-        line-height: 2;
-        color: #d1d5db;
+    [data-testid="stSidebar"] {
+        background-color: #121212 !important;
     }
-
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: #0a0b10; }
-    ::-webkit-scrollbar-thumb { background: #3a3e4a; border-radius: 10px; }
-
-    h1, h2, h3 { color: #c6a87c !important; }
+    [data-testid="stSidebar"] * {
+        color: #ffffff !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 
-# ==========================================
-# رابط کاربری (UI)
-# ==========================================
+# ------------------------------------------
+# SESSION STATE (HISTORY)
+# ------------------------------------------
+if "history" not in st.session_state:
+    st.session_state.history = []
+
+# ------------------------------------------
+# UI
+# ------------------------------------------
 st.title("🏛️ فیلسوف‌یار (Philo-AI)")
-st.markdown("<h4 style='color: #8a8d96; font-weight: 300;'>دستیار هوشمند تحلیل متون پیچیده فلسفی و جامعه‌شناسی</h4>", unsafe_allow_html=True)
-mode = st.sidebar.radio(
-    "حالت پردازش",
-    ("Philosophy Mode", "Study Mode"),
-)
+st.markdown("<h4 style='color: #8a8d96; font-weight: 300; text-align: center;'>دستیار هوشمند تحلیل متون</h4>", unsafe_allow_html=True)
+
+mode = st.sidebar.radio("حالت پردازش", ("Philosophy Mode", "Study Mode", "Teacher Mode"))
+
+# History Display in Sidebar
+st.sidebar.markdown("---")
+st.sidebar.markdown("### 📜 تاریخچه تحلیل‌ها")
+if not st.session_state.history:
+    st.sidebar.info("هنوز تحلیلی انجام نشده است.")
+else:
+    for idx, item in enumerate(reversed(st.session_state.history)):
+        if st.sidebar.button(f"🔹 {item['title']}", key=f"history_{idx}"):
+            st.session_state.selected_history = item
 
 api_key = os.environ.get("GROQ_API_KEY")
 
 if not api_key:
-    st.error("کلید API پیدا نشد! لطفاً در Secrets ریپلیت، GROQ_API_KEY را تنظیم کنید.")
+    st.error("کلید API پیدا نشد! لطفاً در Secrets، GROQ_API_KEY را تنظیم کنید.")
 else:
     client = Groq(api_key=api_key)
-
     col1, col2 = st.columns([1, 1])
 
     with col1:
         st.markdown("### 📜 ورودی متن")
         source_text = st.text_area("متن خود را اینجا پیست کنید:", height=250)
-        uploaded_pdf = st.file_uploader("یا فایل PDF را آپلود کنید (حداکثر ۱۰ صفحه)", type="pdf")
+        
+        study_output_type = "جزوه درسی (Study Guide)"
+        if mode == "Study Mode":
+            study_output_type = st.radio("نوع خروجی (Output Type):", ("جزوه درسی (Study Guide)", "آزمون تستی (Quiz)"))
+        
+        uploaded_pdf = st.file_uploader("یا فایل PDF را آپلود کنید (حداکثر ۵۰ صفحه)", type="pdf")
+        
+        if uploaded_pdf:
+            if uploaded_pdf.size > 10 * 1024 * 1024:
+                st.warning("فایل شما بزرگتر از ۱۰ مگابایت است. لطفاً فایل‌های کوچکتر آپلود کنید.")
 
         analyze_btn = st.button("پردازش و تحلیل")
 
     with col2:
         st.markdown("### 🦉 تحلیل و خروجی")
 
-        if analyze_btn:
+        # If a history item is clicked, show it
+        if "selected_history" in st.session_state:
+            item = st.session_state.selected_history
+            st.info(f"در حال نمایش تاریخچه: {item['title']}")
+            
+            if item["mode"] == "Study Mode":
+                components.html(item["output"], height=800, scrolling=True)
+                st.download_button("دانلود فایل (HTML)", data=item["output"], file_name="study_guide.html", mime="text/html")
+            elif item["mode"] == "Teacher Mode":
+                st.markdown(item["output"], unsafe_allow_html=True)
+                st.download_button("دانلود فایل (Markdown)", data=item["output"], file_name="teacher_exam.md", mime="text/markdown")
+            else:
+                st.markdown(item["text_content"])
+                if item.get("graph_html"):
+                     components.html(item["graph_html"], height=620)
+            
+            if st.button("بستن تاریخچه و بازگشت"):
+                del st.session_state.selected_history
+                st.rerun()
+
+        elif analyze_btn:
             final_text = ""
 
             if uploaded_pdf is not None:
@@ -155,215 +231,164 @@ else:
                 final_text = source_text
 
             if final_text:
-                if len(final_text) > 15000:
-                    st.error("⚠️ متن بیش از حد طولانی است. حداکثر ۱۰ صفحه مجاز است.")
-                else:
-                    chunk_size = 3000
-                    chunks = [final_text[i:i+chunk_size] for i in range(0, len(final_text), chunk_size)]
+                status_text = st.empty()
+                progress_bar = st.progress(0)
+                all_notes = []
+                
+                # INCREASED CHUNK SIZE to 8000 for faster processing of larger PDFs
+                is_chunked = len(final_text) > 8000 
 
-                    progress_bar = st.progress(0)
-                    status_text = st.empty()
-                    all_notes = []
-
+                if is_chunked:
+                    chunk_size = 8000
+                    chunks = [final_text[i:i + chunk_size] for i in range(0, len(final_text), chunk_size)]
+                    status_text.text(f"⏳ در حال پردازش {len(chunks)} بخش (حجم بالا)...")
+                    
                     for idx, chunk in enumerate(chunks):
-                        status_text.text(f"⏳ در حال پردازش بخش {idx + 1} از {len(chunks)}...")
-
-                        if mode == "Study Mode":
-                            chunk_system_prompt = STUDY_MODE_SYSTEM_PROMPT
-                            prompt = f"""
-                            این بخش {idx + 1} از {len(chunks)} متن درسی را به فارسی
-                            روان و ساده، مرحله‌به‌مرحله برای دانش‌آموز دبیرستانی توضیح بده.
-                            نکات مهم را به شکل بولت‌پوینت بنویس، تعریف واژه‌های کلیدی را
-                            مشخص کن و چند سؤال احتمالی امتحان پیشنهاد بده. این فقط یک
-                            بخش از متن کامل است؛ درباره کل متن نتیجه‌گیری نکن.
-
-                            متن:
-                            {chunk}
-                            """
-                        else:
-                            chunk_system_prompt = None
-                            prompt = f"""
-                            You are an expert philosophy tutor. Read this segment of a text and extract the main claims, complex concepts, and a short critique.
-                            Use plenty of emojis. Write entirely in the primary language of the text.
-                            Text segment: {chunk}
-                            """
-
                         try:
-                            response = call_groq(
-                                client,
-                                chunk_system_prompt,
-                                prompt,
-                                max_tokens=1500,
-                            )
-                            all_notes.append(response.choices[0].message.content)
-                        except Exception as e:
-                            st.error(f"خطا در ارتباط با هوش مصنوعی: {e}")
-                            break
+                            note = extract_chunk_key_points(client, chunk)
+                            all_notes.append(note)
+                        except Exception:
+                            continue
 
                         progress_bar.progress((idx + 1) / (len(chunks) + 1))
-                        if idx < len(chunks) - 1:
-                            time.sleep(0.5)
+                        status_text.text(f"⏳ پردازش بخش‌ها: {idx + 1} از {len(chunks)}")
+                        time.sleep(2) # Sleep to avoid 429 rate limit
+
+                    if not all_notes:
+                        st.error("هیچ بخشی از متن پردازش نشد. لطفا دوباره تلاش کنید.")
+                        st.stop()
+                
+                else:
+                    all_notes = [final_text]
+                    status_text.text("⏳ در حال ارسال متن کامل برای تحلیل...")
+
+                analysis_context = "\n\n".join(all_notes)
+
+                if mode == "Study Mode":
+                    if study_output_type == "آزمون تستی (Quiz)":
+                        final_system_prompt = QUIZ_MODE_SYSTEM_PROMPT
+                        final_prompt = f"متن کامل درس:\n{analysis_context}\n\nبر اساس این متن، دقیقاً ۵ سؤال تستی با ۴ گزینه بساز."
+                    else:
+                        final_system_prompt = STUDY_MODE_SYSTEM_PROMPT
+                        final_prompt = f"یادداشت‌ها:\n{analysis_context}\n\nاین یادداشت‌ها را به یک جزوه HTML یکپارچه تبدیل کن."
+                
+                elif mode == "Teacher Mode":
+                    status_text.text("🧠 در حال آماده‌سازی ۲۰ سوال عمیق و استاندارد...")
+                    final_system_prompt = TEACHER_MODE_SYSTEM_PROMPT
+                    final_prompt = f"متن کامل درس:\n{analysis_context}\n\nبر اساس این متن، ۲۰ سوال تستی مفهومی با پاسخنامه تشریحی بساز."
+                
+                else: # Philosophy Mode
+                    status_text.text("🧠 در حال ترکیب نتایج و رسم گراف...")
+                    final_system_prompt = None
+                    final_prompt = f"""
+                    You are a world-class philosophy tutor. Combine these notes into ONE cohesive analysis.
+                    LANGUAGE RULE: Respond ENTIRELY in Persian.
+                    Finally, create a graph representation of the core concepts.
+                    You MUST output a valid JSON object with 'nodes' and 'edges' at the very end.
+                    DO NOT wrap the JSON in markdown block. Just output the raw JSON starting with {{ and ending with }}.
+                    Format: {{"nodes": [{{"id": "1", "label": "مفهوم اصلی", "group": 1}}], "edges": [{{"from": "1", "to": "2"}}]}}
+                    
+                    Notes:
+                    {analysis_context}
+                    """
+
+                try:
+                    with st.spinner("در حال دریافت پاسخ نهایی..."):
+                        final_response = call_groq(client, final_system_prompt, final_prompt, max_tokens=4000)
+                    
+                    progress_bar.progress(1.0)
+                    status_text.text("✅ تحلیل با موفقیت انجام شد!")
+
+                    raw_content = final_response.choices[0].message.content
+                    response_text = str(raw_content) if raw_content else ""
+
+                    response_text = response_text.replace(r'\times', '×').replace(r'\mu', 'μ').replace(r'\sin', 'sin').replace(r'\cos', 'cos').replace(r'\theta', 'θ').replace(r'\frac', '').replace(r'\rightleftharpoons', '⇌').replace(r'\leftrightharpoons', '⇌').replace(r'\Delta', 'Δ').replace('\\', '')
+
+                    title = f"تحلیل {mode} - {time.strftime('%H:%M')}"
 
                     if mode == "Study Mode":
-                        status_text.text("🧠 در حال آماده‌سازی جزوه نهایی...")
-                        final_system_prompt = STUDY_MODE_SYSTEM_PROMPT
-                        final_prompt = f"""
-                        یادداشت‌های بخش‌های مختلف یک متن درسی در ادامه آمده است.
-                        آن‌ها را به یک جزوه فارسیِ یکپارچه، روان و ساده تبدیل کن:
-                        - نکته‌های تکراری را ادغام کن.
-                        - مفاهیم را با بولت‌پوینت‌های روشن توضیح بده.
-                        - تعریف‌های مهم را مشخص کن.
-                        - چند سؤال احتمالی امتحان اضافه کن.
-                        فقط پاسخ نهایی را با قالب Markdown بنویس؛ JSON یا گراف نساز.
-
-                        یادداشت‌ها:
-                        {' '.join(all_notes)}
+                        st.markdown("---")
+                        clean_text = re.sub(r'```html\n?', '', response_text)
+                        clean_text = re.sub(r'```\n?', '', clean_text)
+                        
+                        styled_html = f"""
+                        <html>
+                        <head>
+                        <style>
+                            body {{ background-color: #0a0b10; color: #ffffff !important; font-family: 'Vazirmatn', Tahoma, sans-serif; direction: rtl; text-align: right; padding: 15px; }}
+                            p, span, li {{ color: #ffffff !important; line-height: 1.8; }}
+                            h1, h2, h3 {{ color: #c6a87c !important; }}
+                            strong {{ color: #ffd700 !important; }}
+                        </style>
+                        </head>
+                        <body>
+                        {clean_text}
+                        </body>
+                        </html>
                         """
-                    else:
-                        status_text.text("🧠 در حال ترکیب نتایج و رسم گراف...")
-                        final_system_prompt = None
-                        final_prompt = f"""
-                        You are a world-class philosophy tutor. Combine these notes into ONE cohesive, EXTREMELY DETAILED analysis with emojis (📚, 🧠, 💡, ⚠️).
-                        LANGUAGE RULE: Respond ENTIRELY in Persian (Farsi) if the original text was Persian.
+                        components.html(styled_html, height=800, scrolling=True)
+                        st.download_button("دانلود فایل (HTML)", data=clean_text, file_name="study_guide.html", mime="text/html")
+                        
+                        st.session_state.history.append({"title": title, "mode": mode, "output": styled_html})
 
-                        Structure:
-                        1. ادعای اصلی (Main Claim): Detailed explanation.
-                        2. مفاهیم کلیدی (Key Concepts): At least 5 concepts.
-                        3. نقد کوتاه (Short Critique): Critical analysis.
+                    elif mode == "Teacher Mode":
+                        st.markdown("---")
+                        clean_response = re.sub(r'```markdown\n?', '', response_text)
+                        clean_response = re.sub(r'```\n?', '', clean_response)
+                        st.markdown(clean_response, unsafe_allow_html=True)
+                        st.download_button("دانلود فایل (Markdown)", data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
+                        
+                        st.session_state.history.append({"title": title, "mode": mode, "output": clean_response})
 
-                        Finally, create a graph representation of the core concepts.
-                        You MUST output a valid JSON object with 'nodes' and 'edges' at the very end of your response.
-                        DO NOT wrap the JSON in markdown block. Just output the raw JSON starting with {{ and ending with }}.
-                        Use this exact format:
-                        {{
-                          "nodes": [
-                            {{"id": "1", "label": "مفهوم اصلی", "group": 1}},
-                            {{"id": "2", "label": "مفهوم اول", "group": 2}},
-                            {{"id": "3", "label": "مفهوم دوم", "group": 3}},
-                            {{"id": "4", "label": "زیرشاخه اول", "group": 4}},
-                            {{"id": "5", "label": "زیرشاخه دوم", "group": 5}}
-                          ],
-                          "edges": [
-                            {{"from": "1", "to": "2"}},
-                            {{"from": "1", "to": "3"}},
-                            {{"from": "2", "to": "4"}},
-                            {{"from": "3", "to": "5"}}
-                          ]
-                        }}
-                        Use ACTUAL concepts from the text as 'label's. Use numbers as 'id's. Assign 'group' numbers from 1 to 5 randomly.
-
-                        Here are the notes:
-                        {' '.join(all_notes)}
-                        """
-
-                    try:
-                        final_response = call_groq(
-                            client,
-                            final_system_prompt,
-                            final_prompt,
-                            max_tokens=2500,
-                        )
-                        progress_bar.progress(1.0)
-                        status_text.text("✅ تحلیل با موفقیت انجام شد!")
-
-                        raw_content = final_response.choices[0].message.content
-                        response_text = str(raw_content) if raw_content else ""
-
-                        # استخراج مقاوم JSON
-                        start_idx = (
-                            response_text.find('{')
-                            if mode == "Philosophy Mode"
-                            else -1
-                        )
-                        end_idx = (
-                            response_text.rfind('}')
-                            if mode == "Philosophy Mode"
-                            else -1
-                        )
-
-                        if mode == "Study Mode":
-                            st.markdown("---")
-                            st.markdown(response_text)
-                        elif start_idx != -1 and end_idx != -1 and end_idx > start_idx:
+                    else: # Philosophy Mode
+                        start_idx = response_text.find('{')
+                        end_idx = response_text.rfind('}')
+                        if start_idx != -1 and end_idx != -1 and end_idx > start_idx:
                             json_str = response_text[start_idx:end_idx+1]
                             text_content = response_text[:start_idx] + response_text[end_idx+1:]
 
                             try:
                                 json_data = json.loads(json_str)
-
                                 st.markdown("---")
                                 st.markdown(text_content)
-
                                 st.markdown("---")
-                                st.markdown("### 🌌 نقشه ذهنی تعاملی (روی گره‌ها کلیک کنید)")
-
+                                st.markdown("### 🌌 نقشه ذهنی تعاملی")
+                                
                                 json_string_js = json.dumps(json_data)
-
-                                # استفاده از vis-network (بسیار پایدار در موبایل)
                                 graph_html = f"""
                                 <div id="network" style="width: 100%; height: 600px; background-color: #0a0b10; border-radius: 8px; border: 1px solid #2a2d35;"></div>
                                 <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/vis-network/9.1.2/standalone/umd/vis-network.min.js"></script>
                                 <script type="text/javascript">
                                     var nodes = new vis.DataSet({json_string_js}.nodes);
                                     var edges = new vis.DataSet({json_string_js}.edges);
-
-                                    // تعریف رنگ‌های نئونی
                                     var colors = ['#00ffff', '#ff00ff', '#39ff14', '#ffd700', '#8a2be2'];
-
                                     nodes.forEach(function(node) {{
-                                        var c = colors[(node.group - 1) % colors.length];
-                                        node.color = {{
-                                            background: c,
-                                            border: '#ffffff',
-                                            highlight: {{ background: c, border: '#ffffff' }}
-                                        }};
+                                        var c = colors[(node.group - 1) % colors.length] || '#ffffff';
+                                        node.color = {{ background: c, border: '#ffffff', highlight: {{ background: c, border: '#ffffff' }} }};
                                         node.font = {{ color: '#ffffff', face: 'Tahoma', size: 16 }};
                                         node.shadow = {{ enabled: true, color: c, size: 15, x: 0, y: 0 }};
                                     }});
-
                                     var container = document.getElementById('network');
                                     var data = {{ nodes: nodes, edges: edges }};
                                     var options = {{
-                                        nodes: {{
-                                            shape: 'dot',
-                                            size: 15,
-                                            borderWidth: 2
-                                        }},
-                                        edges: {{
-                                            color: {{ color: 'rgba(255,255,255,0.3)', highlight: '#00ffff' }},
-                                            width: 1.5,
-                                            smooth: {{ type: 'continuous' }}
-                                        }},
-                                        physics: {{
-                                            enabled: true,
-                                            barnesHut: {{
-                                                gravitationalConstant: -3000,
-                                                centralGravity: 0.3,
-                                                springLength: 150,
-                                                springConstant: 0.04
-                                            }}
-                                        }},
-                                        interaction: {{
-                                            hover: true,
-                                            tooltipDelay: 200
-                                        }}
+                                        nodes: {{ shape: 'dot', size: 15, borderWidth: 2 }},
+                                        edges: {{ color: {{ color: 'rgba(255,255,255,0.3)', highlight: '#00ffff' }}, width: 1.5, smooth: {{ type: 'continuous' }} }},
+                                        physics: {{ enabled: true, barnesHut: {{ gravitationalConstant: -3000, centralGravity: 0.3, springLength: 150, springConstant: 0.04 }} }}
                                     }};
                                     var network = new vis.Network(container, data, options);
                                 </script>
                                 """
                                 components.html(graph_html, height=620)
+                                
+                                st.session_state.history.append({"title": title, "mode": mode, "text_content": text_content, "graph_html": graph_html})
+
                             except json.JSONDecodeError:
-                                st.warning("هوش مصنوعی نتوانست داده‌های گراف را به درستی بسازد. (متن تحلیل در پایین آمده است)")
-                                st.markdown("---")
-                                st.markdown(response_text)
+                                st.warning("گراف ساخته نشد. متن تحلیل:")
+                                st.markdown(text_content)
                         else:
-                            st.warning("ساختار گراف در پاسخ هوش مصنوعی یافت نشد.")
-                            st.markdown("---")
                             st.markdown(response_text)
 
-                    except Exception as e:
-                        st.error(f"خطا در تولید پاسخ نهایی: {e}")
+                except Exception as e:
+                    st.error(f"خطا در تولید پاسخ نهایی: {e}")
             else:
                 st.warning("لطفاً متنی وارد کنید یا فایل PDF آپلود کنید.")
-        else:
-            st.info("منتظر ورودی شما هستم...")
