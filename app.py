@@ -29,10 +29,10 @@ STUDY_MODE_SYSTEM_PROMPT = (
     "3. DO NOT GENERATE ANY JSON DATA OR GRAPH DATA.\n"
     "4. For the quick quiz options, use this HTML flexbox grid format: "
     '<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">'
-    '<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center; color: white;">گزینه ۱: [متن]</div>'
-    '<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center; color: white;">گزینه ۲: [متن]</div>'
-    '<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center; color: white;">گزینه ۳: [متن]</div>'
-    '<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center; color: white;">گزینه ۴: [متن]</div>'
+    '<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center;">گزینه ۱: [متن]</div>'
+    '<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center;">گزینه ۲: [متن]</div>'
+    '<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center;">گزینه ۳: [متن]</div>'
+    '<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center;">گزینه ۴: [متن]</div>'
     '</div>. '
     "Inside a details element, show the correct option in green and the wrong options in red: "
     '<details><summary style="cursor: pointer; color: gold;">مشاهده پاسخ صحیح</summary>'
@@ -48,8 +48,8 @@ QUIZ_MODE_SYSTEM_PROMPT = r"""You are a strict Iranian teacher. Based only on th
 
 Return ONLY a complete, valid, self-contained HTML snippet. Do not wrap it in Markdown or ```html code fences. Wrap the entire generated output—including the style element, all question and general text, buttons, and script—inside exactly one outer div with this exact inline style: <div style="color: #ffffff; font-family: Tahoma, sans-serif; direction: rtl; text-align: right;"> ... </div>. Do not leave any text outside this wrapper. Include a <style> element, the questions and buttons, then a <script> element at the very end inside the wrapper.
 
-For each question, write the question first, then show its 4 options as buttons stacked vertically. Every button MUST have class="q-btn", a matching data-group attribute, and data-correct="true" only on the correct option. Use onclick="checkAnswer(this, false, 'q1')" for wrong options and onclick="checkAnswer(this, true, 'q1')" for the correct option. The visible option text MUST be inside a span with white color. Example:
-<button class="q-btn" data-group="q1" data-correct="false" onclick="checkAnswer(this, false, 'q1')"><span style="color: white;">گزینه ۱</span></button>
+For each question, write the question first, then show its 4 options as buttons stacked vertically. Every button MUST have class="q-btn", a matching data-group attribute, and data-correct="true" only on the correct option. Use onclick="checkAnswer(this, false, 'q1')" for wrong options and onclick="checkAnswer(this, true, 'q1')" for the correct option. The visible option text MUST be inside a span. Example:
+<button class="q-btn" data-group="q1" data-correct="false" onclick="checkAnswer(this, false, 'q1')"><span>گزینه ۱</span></button>
 
 Include this exact CSS rule in the generated <style> element:
 button { color: white; background-color: transparent; border: 1px solid #ccc; }
@@ -82,7 +82,7 @@ TEACHER_MODE_SYSTEM_PROMPT = (
 # ------------------------------------------
 # CORE FUNCTIONS
 # ------------------------------------------
-def call_groq(client, system_prompt, user_prompt, max_tokens):
+def call_groq(client, system_prompt, user_prompt, max_tokens, model_name="openai/gpt-oss-120b"):
     messages = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
@@ -90,7 +90,7 @@ def call_groq(client, system_prompt, user_prompt, max_tokens):
     
     return client.chat.completions.create(
         messages=messages,
-        model="openai/gpt-oss-120b", 
+        model=model_name, 
         max_tokens=max_tokens,
     )
 
@@ -99,7 +99,8 @@ def extract_chunk_key_points(client, chunk):
     
     for attempt in range(3):
         try:
-            response = call_groq(client, None, prompt, max_tokens=400)
+            # USING FASTER MODEL FOR CHUNKING
+            response = call_groq(client, None, prompt, max_tokens=300, model_name="llama-3.1-8b-instant")
             content = response.choices[0].message.content
             if content and content.strip():
                 return content.strip()
@@ -117,30 +118,14 @@ st.set_page_config(page_title="Philo-AI | کلاسیک", page_icon="🏛️", la
 
 st.markdown("""
 <style>
-    .stApp {
-        background-color: #0a0b10;
-    }
+    .stApp { background-color: #0a0b10; }
     .stMarkdown p, .stMarkdown span, .stMarkdown li, .stMarkdown h1, .stMarkdown h2, .stMarkdown h3 {
-        color: #ffffff !important;
-        text-align: right !important;
-        direction: rtl !important;
-        font-family: 'Vazirmatn', Tahoma, sans-serif !important;
+        color: #ffffff !important; text-align: right !important; direction: rtl !important; font-family: 'Vazirmatn', Tahoma, sans-serif !important;
     }
-    .stMarkdown h1, .stMarkdown h2, .stMarkdown h3 {
-        color: #c6a87c !important;
-        border-bottom: 1px solid #333;
-    }
-    .stTextArea textarea {
-        background-color: #1a1a1a !important;
-        color: #ffffff !important;
-        direction: rtl !important;
-    }
-    [data-testid="stSidebar"] {
-        background-color: #121212 !important;
-    }
-    [data-testid="stSidebar"] * {
-        color: #ffffff !important;
-    }
+    .stMarkdown h1, .stMarkdown h2, .stMarkdown h3 { color: #c6a87c !important; border-bottom: 1px solid #333; }
+    .stTextArea textarea { background-color: #1a1a1a !important; color: #ffffff !important; direction: rtl !important; }
+    [data-testid="stSidebar"] { background-color: #121212 !important; }
+    [data-testid="stSidebar"] * { color: #ffffff !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -161,6 +146,7 @@ mode = st.sidebar.radio("حالت پردازش", ("Philosophy Mode", "Study Mode
 # History Display in Sidebar
 st.sidebar.markdown("---")
 st.sidebar.markdown("### 📜 تاریخچه تحلیل‌ها")
+st.sidebar.info("⚠️ با رفرش صفحه، تاریخچه پاک می‌شود.")
 if not st.session_state.history:
     st.sidebar.info("هنوز تحلیلی انجام نشده است.")
 else:
@@ -235,7 +221,6 @@ else:
                 progress_bar = st.progress(0)
                 all_notes = []
                 
-                # INCREASED CHUNK SIZE to 8000 for faster processing of larger PDFs
                 is_chunked = len(final_text) > 8000 
 
                 if is_chunked:
@@ -252,7 +237,7 @@ else:
 
                         progress_bar.progress((idx + 1) / (len(chunks) + 1))
                         status_text.text(f"⏳ پردازش بخش‌ها: {idx + 1} از {len(chunks)}")
-                        time.sleep(2) # Sleep to avoid 429 rate limit
+                        time.sleep(2) 
 
                     if not all_notes:
                         st.error("هیچ بخشی از متن پردازش نشد. لطفا دوباره تلاش کنید.")
@@ -311,25 +296,34 @@ else:
                         clean_text = re.sub(r'```html\n?', '', response_text)
                         clean_text = re.sub(r'```\n?', '', clean_text)
                         
-                        styled_html = f"""
-                        <html>
+                        # THE DOWNLOAD FIX: We wrap the downloaded file in full HTML with dark theme
+                        full_dark_html = f"""
+                        <!DOCTYPE html>
+                        <html lang="fa" dir="rtl">
                         <head>
-                        <style>
-                            body {{ background-color: #0a0b10; color: #ffffff !important; font-family: 'Vazirmatn', Tahoma, sans-serif; direction: rtl; text-align: right; padding: 15px; }}
-                            p, span, li {{ color: #ffffff !important; line-height: 1.8; }}
-                            h1, h2, h3 {{ color: #c6a87c !important; }}
-                            strong {{ color: #ffd700 !important; }}
-                        </style>
+                            <meta charset="UTF-8">
+                            <style>
+                                body {{ background-color: #0a0b10; color: #ffffff !important; font-family: Tahoma, sans-serif; padding: 20px; line-height: 1.8; }}
+                                p, span, li, div {{ color: #ffffff !important; }}
+                                h1, h2, h3 {{ color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 5px; }}
+                                strong {{ color: #ffd700 !important; }}
+                                details {{ margin-bottom: 15px; background: #1a1a1a; padding: 10px; border-radius: 8px; }}
+                                summary {{ color: gold; cursor: pointer; font-weight: bold; }}
+                            </style>
                         </head>
                         <body>
-                        {clean_text}
+                            {clean_text}
                         </body>
                         </html>
                         """
-                        components.html(styled_html, height=800, scrolling=True)
-                        st.download_button("دانلود فایل (HTML)", data=clean_text, file_name="study_guide.html", mime="text/html")
                         
-                        st.session_state.history.append({"title": title, "mode": mode, "output": styled_html})
+                        # For web display (iframe)
+                        components.html(full_dark_html, height=800, scrolling=True)
+                        
+                        # For download
+                        st.download_button("دانلود فایل (HTML)", data=full_dark_html, file_name="study_guide.html", mime="text/html")
+                        
+                        st.session_state.history.append({"title": title, "mode": mode, "output": full_dark_html})
 
                     elif mode == "Teacher Mode":
                         st.markdown("---")
