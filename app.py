@@ -123,7 +123,7 @@ TEACHER_MODE_SYSTEM_PROMPT = (
 # ------------------------------------------
 # CORE FUNCTIONS
 # ------------------------------------------
-def call_groq(client, system_prompt, user_prompt, max_tokens, model_name="openai/gpt-oss-120b"):
+def call_groq(client, system_prompt, user_prompt, max_tokens, model_name="llama-3.3-70b-versatile"):
     messages = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
@@ -254,11 +254,11 @@ else:
                 progress_bar = st.progress(0)
                 all_notes = []
                 
-                # Reduced chunk size to 4000 to avoid Rate Limiting
-                is_chunked = len(final_text) > 4000 
+                # Balance between speed and rate limits
+                is_chunked = len(final_text) > 2000 
 
                 if is_chunked:
-                    chunk_size = 4000
+                    chunk_size = 2000
                     chunks = [final_text[i:i + chunk_size] for i in range(0, len(final_text), chunk_size)]
                     status_text.text(f"⏳ در حال پردازش {len(chunks)} بخش...")
                     
@@ -269,12 +269,12 @@ else:
                             all_notes.append(note)
                         except Exception as e:
                             chunk_failed = True
-                            st.error("⚠️ سرور هوش مصنوعی محدودیت درخواست داده. لطفاً ۲ دقیقه صبر کنید و دوباره تلاش کنید. (یا فایل کوچکتری بدهید)")
+                            st.error("⚠️ سرور هوش مصنوعی محدودیت درخواست داده. لطفاً ۲ دقیقه صبر کنید و دوباره تلاش کنید.")
                             break
 
                         progress_bar.progress((idx + 1) / (len(chunks) + 1))
                         status_text.text(f"⏳ پردازش بخش‌ها: {idx + 1} از {len(chunks)}")
-                        time.sleep(4) 
+                        time.sleep(5) 
 
                     if chunk_failed:
                         st.stop()
@@ -315,7 +315,7 @@ else:
 
                 try:
                     with st.spinner("در حال دریافت پاسخ نهایی..."):
-                        final_response = call_groq(client, final_system_prompt, final_prompt, max_tokens=4000)
+                        final_response = call_groq(client, final_system_prompt, final_prompt, max_tokens=8000)
                     
                     progress_bar.progress(1.0)
                     status_text.text("✅ تحلیل با موفقیت انجام شد!")
