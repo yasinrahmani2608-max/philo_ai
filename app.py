@@ -4,16 +4,57 @@ import os
 import time
 import json
 import re
+import sqlite3
+import uuid
 from groq import Groq
 from pypdf import PdfReader
 
 # ------------------------------------------
-# PROMPTS (DEEP & PRECISE)
+# DATABASE SETUP (SQLite for History)
+# ------------------------------------------
+DB_FILE = 'philo_history.db'
+
+def init_db():
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+    c.execute('''CREATE TABLE IF NOT EXISTS history
+                 (id TEXT PRIMARY KEY, mode TEXT, content TEXT, timestamp TEXT)''')
+    conn.commit()
+    conn.close()
+
+def save_to_history(mode, content):
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+    item_id = str(uuid.uuid4())[:8]
+    c.execute("INSERT INTO history VALUES (?, ?, ?, datetime('now', 'localtime'))", (item_id, mode, content))
+    conn.commit()
+    conn.close()
+    return item_id
+
+def get_history():
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+    c.execute("SELECT id, mode, timestamp FROM history ORDER BY timestamp DESC LIMIT 10")
+    rows = c.fetchall()
+    conn.close()
+    return rows
+
+def get_history_item(item_id):
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+    c.execute("SELECT mode, content FROM history WHERE id=?", (item_id,))
+    row = c.fetchone()
+    conn.close()
+    return row
+
+init_db()
+
+# ------------------------------------------
+# PROMPTS
 # ------------------------------------------
 STUDY_MODE_SYSTEM_PROMPT = (
     "You are a brilliant, no-nonsense Iranian Konkur tutor. Your job is to take "
     "heavy textbook text and simplify it into fluent, easy-to-understand Persian for a high school student. "
-    "Do not just define terms; explain the 'WHY' and 'HOW' behind the concepts with real-world analogies. "
     "Break down complex concepts into bullet points. Highlight key definitions and likely exam questions. "
     "CRITICAL: You must also extract 3 'Konkur Traps' (تله‌های تستی) and explain why students fall for them. "
     "Provide one mnemonic (شگرد حفظی) for the most difficult concept. Do not use academic jargon. "
@@ -99,17 +140,16 @@ def extract_chunk_key_points(client, chunk):
     
     for attempt in range(3):
         try:
-            # USING FASTER MODEL FOR CHUNKING
             response = call_groq(client, None, prompt, max_tokens=300, model_name="llama-3.1-8b-instant")
             content = response.choices[0].message.content
             if content and content.strip():
                 return content.strip()
             else:
-                time.sleep(3) 
-        except Exception:
-            time.sleep(3) 
+                time.sleep(5) 
+        except Exception as e:
+            time.sleep(5) 
             
-    return "این بخش از متن پردازش نشد."
+    raise Exception("API_LIMIT_REACHED")
 
 # ------------------------------------------
 # PAGE CONFIG & CSS
@@ -130,12 +170,6 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ------------------------------------------
-# SESSION STATE (HISTORY)
-# ------------------------------------------
-if "history" not in st.session_state:
-    st.session_state.history = []
-
-# ------------------------------------------
 # UI
 # ------------------------------------------
 st.title("🏛️ فیلسوف‌یار (Philo-AI)")
@@ -143,16 +177,17 @@ st.markdown("<h4 style='color: #8a8d96; font-weight: 300; text-align: center;'>�
 
 mode = st.sidebar.radio("حالت پردازش", ("Philosophy Mode", "Study Mode", "Teacher Mode"))
 
-# History Display in Sidebar
 st.sidebar.markdown("---")
 st.sidebar.markdown("### 📜 تاریخچه تحلیل‌ها")
-st.sidebar.info("⚠️ با رفرش صفحه، تاریخچه پاک می‌شود.")
-if not st.session_state.history:
+history_items = get_history()
+
+if not history_items:
     st.sidebar.info("هنوز تحلیلی انجام نشده است.")
 else:
-    for idx, item in enumerate(reversed(st.session_state.history)):
-        if st.sidebar.button(f"🔹 {item['title']}", key=f"history_{idx}"):
-            st.session_state.selected_history = item
+    for item in history_items:
+        item_id, item_mode, item_time = item
+        if st.sidebar.button(f"🔹 {item_mode} - {item_time}", key=item_id):
+            st.session_state.selected_history_id = item_id
 
 api_key = os.environ.get("GROQ_API_KEY")
 
@@ -181,24 +216,22 @@ else:
     with col2:
         st.markdown("### 🦉 تحلیل و خروجی")
 
-        # If a history item is clicked, show it
-        if "selected_history" in st.session_state:
-            item = st.session_state.selected_history
-            st.info(f"در حال نمایش تاریخچه: {item['title']}")
+        if "selected_history_id" in st.session_state:
+            item_id = st.session_state.selected_history_id
+            db_item = get_history_item(item_id)
             
-            if item["mode"] == "Study Mode":
-                components.html(item["output"], height=800, scrolling=True)
-                st.download_button("دانلود فایل (HTML)", data=item["output"], file_name="study_guide.html", mime="text/html")
-            elif item["mode"] == "Teacher Mode":
-                st.markdown(item["output"], unsafe_allow_html=True)
-                st.download_button("دانلود فایل (Markdown)", data=item["output"], file_name="teacher_exam.md", mime="text/markdown")
-            else:
-                st.markdown(item["text_content"])
-                if item.get("graph_html"):
-                     components.html(item["graph_html"], height=620)
+            if db_item:
+                db_mode, db_content = db_item
+                st.info(f"در حال نمایش تاریخچه: {db_mode}")
+                
+                if db_mode == "Study Mode" or db_mode == "Teacher Mode":
+                    components.html(db_content, height=800, scrolling=True)
+                    st.download_button("دانلود فایل", data=db_content, file_name="history_output.html", mime="text/html")
+                else:
+                    st.markdown(db_content)
             
             if st.button("بستن تاریخچه و بازگشت"):
-                del st.session_state.selected_history
+                del st.session_state.selected_history_id
                 st.rerun()
 
         elif analyze_btn:
@@ -221,26 +254,29 @@ else:
                 progress_bar = st.progress(0)
                 all_notes = []
                 
-                is_chunked = len(final_text) > 8000 
+                # Reduced chunk size to 4000 to avoid Rate Limiting
+                is_chunked = len(final_text) > 4000 
 
                 if is_chunked:
-                    chunk_size = 8000
+                    chunk_size = 4000
                     chunks = [final_text[i:i + chunk_size] for i in range(0, len(final_text), chunk_size)]
-                    status_text.text(f"⏳ در حال پردازش {len(chunks)} بخش (حجم بالا)...")
+                    status_text.text(f"⏳ در حال پردازش {len(chunks)} بخش...")
                     
+                    chunk_failed = False
                     for idx, chunk in enumerate(chunks):
                         try:
                             note = extract_chunk_key_points(client, chunk)
                             all_notes.append(note)
-                        except Exception:
-                            continue
+                        except Exception as e:
+                            chunk_failed = True
+                            st.error("⚠️ سرور هوش مصنوعی محدودیت درخواست داده. لطفاً ۲ دقیقه صبر کنید و دوباره تلاش کنید. (یا فایل کوچکتری بدهید)")
+                            break
 
                         progress_bar.progress((idx + 1) / (len(chunks) + 1))
                         status_text.text(f"⏳ پردازش بخش‌ها: {idx + 1} از {len(chunks)}")
-                        time.sleep(2) 
+                        time.sleep(4) 
 
-                    if not all_notes:
-                        st.error("هیچ بخشی از متن پردازش نشد. لطفا دوباره تلاش کنید.")
+                    if chunk_failed:
                         st.stop()
                 
                 else:
@@ -289,14 +325,11 @@ else:
 
                     response_text = response_text.replace(r'\times', '×').replace(r'\mu', 'μ').replace(r'\sin', 'sin').replace(r'\cos', 'cos').replace(r'\theta', 'θ').replace(r'\frac', '').replace(r'\rightleftharpoons', '⇌').replace(r'\leftrightharpoons', '⇌').replace(r'\Delta', 'Δ').replace('\\', '')
 
-                    title = f"تحلیل {mode} - {time.strftime('%H:%M')}"
-
                     if mode == "Study Mode":
                         st.markdown("---")
                         clean_text = re.sub(r'```html\n?', '', response_text)
                         clean_text = re.sub(r'```\n?', '', clean_text)
                         
-                        # THE DOWNLOAD FIX: We wrap the downloaded file in full HTML with dark theme
                         full_dark_html = f"""
                         <!DOCTYPE html>
                         <html lang="fa" dir="rtl">
@@ -316,14 +349,10 @@ else:
                         </body>
                         </html>
                         """
-                        
-                        # For web display (iframe)
                         components.html(full_dark_html, height=800, scrolling=True)
-                        
-                        # For download
                         st.download_button("دانلود فایل (HTML)", data=full_dark_html, file_name="study_guide.html", mime="text/html")
                         
-                        st.session_state.history.append({"title": title, "mode": mode, "output": full_dark_html})
+                        save_to_history("Study Mode", full_dark_html)
 
                     elif mode == "Teacher Mode":
                         st.markdown("---")
@@ -332,7 +361,7 @@ else:
                         st.markdown(clean_response, unsafe_allow_html=True)
                         st.download_button("دانلود فایل (Markdown)", data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
                         
-                        st.session_state.history.append({"title": title, "mode": mode, "output": clean_response})
+                        save_to_history("Teacher Mode", clean_response)
 
                     else: # Philosophy Mode
                         start_idx = response_text.find('{')
@@ -374,7 +403,7 @@ else:
                                 """
                                 components.html(graph_html, height=620)
                                 
-                                st.session_state.history.append({"title": title, "mode": mode, "text_content": text_content, "graph_html": graph_html})
+                                save_to_history("Philosophy Mode", text_content)
 
                             except json.JSONDecodeError:
                                 st.warning("گراف ساخته نشد. متن تحلیل:")
