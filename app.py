@@ -113,7 +113,7 @@ Output no JavaScript other than the exact function above and no HTML outside the
 
 TEACHER_MODE_SYSTEM_PROMPT = (
     "You are an expert Iranian exam designer and teacher. Based on the provided textbook text, "
-    "generate exactly 20 high-quality, conceptual multiple-choice questions (4 options each). "
+    "generate exactly 10 high-quality, conceptual multiple-choice questions (4 options each). "
     "The questions must be deep and analytical, not just rote memorization. "
     "Include common student misconceptions as wrong options (distractors). "
     "At the very end, provide a detailed Answer Key (پاسخنامه تشریحی) explaining why the correct answer is right and why the distractors are wrong. "
@@ -138,16 +138,20 @@ def call_groq(client, system_prompt, user_prompt, max_tokens, model_name="llama-
 def extract_chunk_key_points(client, chunk):
     prompt = f"Extract the core concepts and key points from this text in 3 sentences max.\n\nText:\n{chunk}"
     
-    for attempt in range(3):
+    max_retries = 5
+    for attempt in range(max_retries):
         try:
             response = call_groq(client, None, prompt, max_tokens=300, model_name="llama-3.1-8b-instant")
             content = response.choices[0].message.content
             if content and content.strip():
                 return content.strip()
             else:
-                time.sleep(5) 
+                time.sleep(10) 
         except Exception as e:
-            time.sleep(5) 
+            if "429" in str(e) or "rate limit" in str(e).lower():
+                time.sleep(60)
+            else:
+                time.sleep(10) 
             
     raise Exception("API_LIMIT_REACHED")
 
@@ -254,13 +258,12 @@ else:
                 progress_bar = st.progress(0)
                 all_notes = []
                 
-                # Balance between speed and rate limits
                 is_chunked = len(final_text) > 2000 
 
                 if is_chunked:
                     chunk_size = 2000
                     chunks = [final_text[i:i + chunk_size] for i in range(0, len(final_text), chunk_size)]
-                    status_text.text(f"⏳ در حال پردازش {len(chunks)} بخش...")
+                    status_text.text(f"⏳ در حال پردازش {len(chunks)} بخش (ممکن است به دلیل محدودیت سرور کمی طول بکشد)...")
                     
                     chunk_failed = False
                     for idx, chunk in enumerate(chunks):
@@ -269,7 +272,7 @@ else:
                             all_notes.append(note)
                         except Exception as e:
                             chunk_failed = True
-                            st.error("⚠️ سرور هوش مصنوعی محدودیت درخواست داده. لطفاً ۲ دقیقه صبر کنید و دوباره تلاش کنید.")
+                            st.error("⚠️ سرور هوش مصنوعی به شدت محدود شده است. لطفاً ۲ دقیقه صبر کنید و دوباره تلاش کنید.")
                             break
 
                         progress_bar.progress((idx + 1) / (len(chunks) + 1))
@@ -294,9 +297,9 @@ else:
                         final_prompt = f"یادداشت‌ها:\n{analysis_context}\n\nاین یادداشت‌ها را به یک جزوه HTML یکپارچه تبدیل کن."
                 
                 elif mode == "Teacher Mode":
-                    status_text.text("🧠 در حال آماده‌سازی ۲۰ سوال عمیق و استاندارد...")
+                    status_text.text("🧠 در حال آماده‌سازی ۱۰ سوال عمیق و استاندارد...")
                     final_system_prompt = TEACHER_MODE_SYSTEM_PROMPT
-                    final_prompt = f"متن کامل درس:\n{analysis_context}\n\nبر اساس این متن، ۲۰ سوال تستی مفهومی با پاسخنامه تشریحی بساز."
+                    final_prompt = f"متن کامل درس:\n{analysis_context}\n\nبر اساس این متن، ۱۰ سوال تستی مفهومی با پاسخنامه تشریحی بساز."
                 
                 else: # Philosophy Mode
                     status_text.text("🧠 در حال ترکیب نتایج و رسم گراف...")
@@ -415,3 +418,5 @@ else:
                     st.error(f"خطا در تولید پاسخ نهایی: {e}")
             else:
                 st.warning("لطفاً متنی وارد کنید یا فایل PDF آپلود کنید.")
+
+    
