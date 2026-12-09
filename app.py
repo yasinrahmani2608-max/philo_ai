@@ -49,7 +49,7 @@ def get_history_item(item_id):
 init_db()
 
 # ------------------------------------------
-# PROMPTS (Same as before)
+# PROMPTS
 # ------------------------------------------
 STUDY_MODE_SYSTEM_PROMPT = (
     "You are a brilliant, no-nonsense Iranian Konkur tutor. Your job is to take "
@@ -163,7 +163,8 @@ if not api_key:
     st.error("کلید API پیدا نشد! لطفاً در Secrets، GEMINI_API_KEY را تنظیم کنید.")
 else:
     genai.configure(api_key=api_key)
-    model = genai.GenerativeModel('gemini-1.5-flash')
+    # استفاده از مدل جدید و پایدار گوگل
+    model = genai.GenerativeModel('gemini-2.0-flash')
     
     col1, col2 = st.columns([1, 1])
 
@@ -216,7 +217,6 @@ else:
             if final_text:
                 with st.spinner("در حال تحلیل کل متن با هوش مصنوعی (بدون تیکه‌تیکه کردن)..."):
                     try:
-                        # Determine Prompt
                         if mode == "Study Mode":
                             if study_output_type == "آزمون تستی (Quiz)":
                                 sys_prompt = QUIZ_MODE_SYSTEM_PROMPT
@@ -227,14 +227,11 @@ else:
                         else:
                             sys_prompt = "You are a world-class philosophy tutor. Respond ENTIRELY in Persian."
 
-                        # Combine prompt and text
                         full_prompt = f"{sys_prompt}\n\nمتن اصلی:\n{final_text}"
 
-                        # Call Gemini (It can handle large texts in one shot)
                         response = model.generate_content(full_prompt)
                         response_text = response.text
 
-                        # Remove LaTeX artifacts
                         response_text = response_text.replace(r'\times', '×').replace(r'\mu', 'μ').replace(r'\sin', 'sin').replace(r'\cos', 'cos').replace(r'\theta', 'θ').replace(r'\frac', '').replace(r'\rightleftharpoons', '⇌').replace(r'\leftrightharpoons', '⇌').replace(r'\Delta', 'Δ').replace('\\', '')
 
                         st.success("✅ تحلیل با موفقیت انجام شد!")
