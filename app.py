@@ -163,8 +163,8 @@ if not api_key:
     st.error("کلید API پیدا نشد! لطفاً در Secrets، GEMINI_API_KEY را تنظیم کنید.")
 else:
     genai.configure(api_key=api_key)
-    # استفاده از مدل جدید و پایدار گوگل
-    model = genai.GenerativeModel('gemini-2.0-flash')
+    # مدل جدید دقیقاً طبق ارور گوگل
+    model = genai.GenerativeModel('gemini-3.8-flash')
     
     col1, col2 = st.columns([1, 1])
 
