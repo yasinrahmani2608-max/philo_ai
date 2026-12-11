@@ -49,6 +49,24 @@ def get_history_item(item_id):
 init_db()
 
 # ------------------------------------------
+# CHUNKING FUNCTION
+# ------------------------------------------
+def chunk_text(text, max_chars=20000):
+    """متن را به تکه‌های کوچک‌تر تقسیم می‌کند تا API تایم‌اوت نکند"""
+    chunks = []
+    current_chunk = ""
+    for paragraph in text.split('\n'):
+        if len(current_chunk) + len(paragraph) < max_chars:
+            current_chunk += paragraph + '\n'
+        else:
+            if current_chunk:
+                chunks.append(current_chunk)
+            current_chunk = paragraph + '\n'
+    if current_chunk:
+        chunks.append(current_chunk)
+    return chunks
+
+# ------------------------------------------
 # PROMPTS
 # ------------------------------------------
 STUDY_MODE_SYSTEM_PROMPT = (
@@ -163,7 +181,6 @@ if not api_key:
     st.error("کلید API پیدا نشد! لطفاً در Secrets، GEMINI_API_KEY را تنظیم کنید.")
 else:
     genai.configure(api_key=api_key)
-    # مدل جدید دقیقاً طبق ارور گوگل
     model = genai.GenerativeModel('gemini-3.8-flash')
     
     col1, col2 = st.columns([1, 1])
@@ -215,7 +232,20 @@ else:
                 final_text = source_text
 
             if final_text:
-                with st.spinner("در حال تحلیل کل متن با هوش مصنوعی (بدون تیکه‌تیکه کردن)..."):
+                # تیکه تیکه کردن متن
+                chunks = chunk_text(final_text, max_chars=20000)
+                total_chunks = len(chunks)
+                
+                progress_bar = st.progress(0)
+                status_text = st.empty()
+                
+                combined_response_text = ""
+                total_time_spent = 0.0
+
+                for i, chunk in enumerate(chunks):
+                    start_time = time.time()
+                    status_text.info(f"⏳ در حال پردازش بخش {i+1} از {total_chunks}...")
+                    
                     try:
                         if mode == "Study Mode":
                             if study_output_type == "آزمون تستی (Quiz)":
@@ -227,54 +257,79 @@ else:
                         else:
                             sys_prompt = "You are a world-class philosophy tutor. Respond ENTIRELY in Persian."
 
-                        full_prompt = f"{sys_prompt}\n\nمتن اصلی:\n{final_text}"
+                        full_prompt = f"{sys_prompt}\n\nمتن اصلی (بخش {i+1} از {total_chunks}):\n{chunk}"
 
                         response = model.generate_content(full_prompt)
-                        response_text = response.text
-
-                        response_text = response_text.replace(r'\times', '×').replace(r'\mu', 'μ').replace(r'\sin', 'sin').replace(r'\cos', 'cos').replace(r'\theta', 'θ').replace(r'\frac', '').replace(r'\rightleftharpoons', '⇌').replace(r'\leftrightharpoons', '⇌').replace(r'\Delta', 'Δ').replace('\\', '')
-
-                        st.success("✅ تحلیل با موفقیت انجام شد!")
-
-                        if mode == "Study Mode":
-                            clean_text = re.sub(r'```html\n?', '', response_text)
-                            clean_text = re.sub(r'```\n?', '', clean_text)
+                        
+                        if response.text:
+                            combined_response_text += response.text + "\n"
                             
-                            full_dark_html = f"""
-                            <!DOCTYPE html>
-                            <html lang="fa" dir="rtl">
-                            <head>
-                                <meta charset="UTF-8">
-                                <style>
-                                    body {{ background-color: #0a0b10; color: #ffffff !important; font-family: Tahoma, sans-serif; padding: 20px; line-height: 1.8; }}
-                                    p, span, li, div {{ color: #ffffff !important; }}
-                                    h1, h2, h3 {{ color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 5px; }}
-                                    strong {{ color: #ffd700 !important; }}
-                                    details {{ margin-bottom: 15px; background: #1a1a1a; padding: 10px; border-radius: 8px; }}
-                                    summary {{ color: gold; cursor: pointer; font-weight: bold; }}
-                                </style>
-                            </head>
-                            <body>
-                                {clean_text}
-                            </body>
-                            </html>
-                            """
-                            components.html(full_dark_html, height=800, scrolling=True)
-                            st.download_button("دانلود فایل (HTML)", data=full_dark_html, file_name="study_guide.html", mime="text/html")
-                            save_to_history("Study Mode", full_dark_html)
-
-                        elif mode == "Teacher Mode":
-                            clean_response = re.sub(r'```markdown\n?', '', response_text)
-                            clean_response = re.sub(r'```\n?', '', clean_response)
-                            st.markdown(clean_response, unsafe_allow_html=True)
-                            st.download_button("دانلود فایل (Markdown)", data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
-                            save_to_history("Teacher Mode", clean_response)
-
-                        else: # Philosophy Mode
-                            st.markdown(response_text)
-                            save_to_history("Philosophy Mode", response_text)
-
                     except Exception as e:
-                        st.error(f"خطا در پردازش با جمینای: {e}")
+                        st.error(f"خطا در پردازش بخش {i+1}: {e}")
+                        break
+                    
+                    end_time = time.time()
+                    chunk_time = end_time - start_time
+                    total_time_spent += chunk_time
+                    
+                    # محاسبه زمان باقی‌مانده
+                    avg_time_per_chunk = total_time_spent / (i + 1)
+                    remaining_chunks = total_chunks - (i + 1)
+                    est_rem_time = int(avg_time_per_chunk * remaining_chunks)
+                    
+                    progress_bar.progress((i + 1) / total_chunks)
+                    if remaining_chunks > 0:
+                        status_text.info(f"✅ بخش {i+1} از {total_chunks} تحلیل شد. زمان تقریبی باقی‌مانده: {est_rem_time} ثانیه")
+
+                status_text.empty()
+                progress_bar.empty()
+                
+                response_text = combined_response_text
+
+                if not response_text.strip():
+                    st.error("پاسخی از هوش مصنوعی دریافت نشد. لطفاً دوباره تلاش کنید.")
+                else:
+                    response_text = response_text.replace(r'\times', '×').replace(r'\mu', 'μ').replace(r'\sin', 'sin').replace(r'\cos', 'cos').replace(r'\theta', 'θ').replace(r'\frac', '').replace(r'\rightleftharpoons', '⇌').replace(r'\leftrightharpoons', '⇌').replace(r'\Delta', 'Δ').replace('\\', '')
+
+                    st.success("✅ تحلیل با موفقیت انجام شد!")
+
+                    if mode == "Study Mode":
+                        clean_text = re.sub(r'```html\n?', '', response_text)
+                        clean_text = re.sub(r'```\n?', '', clean_text)
+                        
+                        full_dark_html = f"""
+                        <!DOCTYPE html>
+                        <html lang="fa" dir="rtl">
+                        <head>
+                            <meta charset="UTF-8">
+                            <style>
+                                body {{ background-color: #0a0b10; color: #ffffff !important; font-family: Tahoma, sans-serif; padding: 20px; line-height: 1.8; }}
+                                p, span, li, div {{ color: #ffffff !important; }}
+                                h1, h2, h3 {{ color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 5px; }}
+                                strong {{ color: #ffd700 !important; }}
+                                details {{ margin-bottom: 15px; background: #1a1a1a; padding: 10px; border-radius: 8px; }}
+                                summary {{ color: gold; cursor: pointer; font-weight: bold; }}
+                            </style>
+                        </head>
+                        <body>
+                            {clean_text}
+                        </body>
+                        </html>
+                        """
+                        components.html(full_dark_html, height=800, scrolling=True)
+                        st.download_button("دانلود فایل (HTML)", data=full_dark_html, file_name="study_guide.html", mime="text/html")
+                        save_to_history("Study Mode", full_dark_html)
+
+                    elif mode == "Teacher Mode":
+                        clean_response = re.sub(r'```markdown\n?', '', response_text)
+                        clean_response = re.sub(r'```\n?', '', clean_response)
+                        st.markdown(clean_response, unsafe_allow_html=True)
+                        st.download_button("دانلود فایل (Markdown)", data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
+                        save_to_history("Teacher Mode", clean_response)
+
+                    else: # Philosophy Mode
+                        st.markdown(response_text)
+                        save_to_history("Philosophy Mode", response_text)
+
             else:
                 st.warning("لطفاً متنی وارد کنید یا فایل PDF آپلود کنید.")
