@@ -159,7 +159,7 @@ TEACHER_MODE_SYSTEM_PROMPT = (
 )
 
 # ------------------------------------------
-# PAGE CONFIG & UI STYLING (KILLING THE BUG)
+# PAGE CONFIG & UI STYLING
 # ------------------------------------------
 st.set_page_config(page_title="Philo-AI | پریمیوم", page_icon="🏛️", layout="wide")
 
@@ -174,7 +174,7 @@ st.markdown("""
     }
 
     /* متن ها */
-    .stApp p, .stApp span, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6 {
+    .stApp p, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6 {
         color: #ffffff !important; 
         text-align: right !important; 
         direction: rtl !important; 
@@ -193,22 +193,36 @@ st.markdown("""
     }
 
     /* =========================================
-       کشتن باگ دکمه تنظیمات در موبایل
+       حذف کامل دکمه زشت استریم‌لایت و ساخت دکمه تمیز
        ========================================= */
     button[data-testid="stSidebarCollapsedControl"] {
-        background-color: transparent !important;
-        font-size: 0 !important; /* مخفی کردن متن زائد */
-        color: transparent !important;
+        font-size: 0 !important; /* کشتن متن زائد */
     }
     button[data-testid="stSidebarCollapsedControl"] svg {
-        fill: #c6a87c !important; 
-        color: #c6a87c !important;
-        width: 26px !important;
-        height: 26px !important;
+        display: none !important; /* کشتن آیکون خراب */
+    }
+    button[data-testid="stSidebarCollapsedControl"]::after {
+        content: "☰" !important; /* آیکون منوی تمیز */
+        font-size: 26px !important;
+        color: #000000 !important;
+        font-family: sans-serif !important;
+        font-weight: bold;
+    }
+    button[data-testid="stSidebarCollapsedControl"] {
+        background-color: #c6a87c !important;
+        border-radius: 8px !important;
+        width: 45px !important;
+        height: 45px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        border: none !important;
+        margin: 10px !important;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.3) !important;
     }
     /* ========================================= */
 
-    /* باکس آپلود فایل - کامل تیره */
+    /* باکس آپلود فایل */
     [data-testid="stFileUploaderDropzone"] {
         background-color: #121212 !important;
         border: 1px dashed #c6a87c !important;
@@ -249,7 +263,7 @@ st.markdown("""
     [data-testid="stSidebar"] { background-color: #0e0e0e !important; border-left: 1px solid #222; }
     [data-testid="stSidebar"] * { color: #ffffff !important; }
     
-    /* باکس های اطلاعات (پلن رایگان) */
+    /* باکس های اطلاعات */
     div[data-testid="stAlert"] { 
         background-color: #1a1a1a !important; 
         border: 1px solid #c6a87c !important; 
