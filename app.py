@@ -159,26 +159,47 @@ TEACHER_MODE_SYSTEM_PROMPT = (
 )
 
 # ------------------------------------------
-# PAGE CONFIG & UI STYLING (PREMIUM LOOK)
+# PAGE CONFIG & UI STYLING (FIXED CONTRAST)
 # ------------------------------------------
 st.set_page_config(page_title="Philo-AI | پریمیوم", page_icon="🏛️", layout="wide")
 
 st.markdown("""
 <style>
-    /* استایل کلی */
-    .stApp { background-color: #0a0b10; }
-    .stMarkdown p, .stMarkdown span, .stMarkdown li, .stMarkdown h1, .stMarkdown h2, .stMarkdown h3 {
-        color: #ffffff !important; text-align: right !important; direction: rtl !important; font-family: 'Vazirmatn', Tahoma, sans-serif !important;
+    /* استایل کلی پس‌زمینه */
+    .stApp { background-color: #0a0b10 !important; }
+    
+    /* فورس کردن رنگ سفید برای تمام متن‌ها در هر جای برنامه */
+    .stApp p, .stApp span, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6, .stApp div {
+        color: #ffffff !important; 
+        text-align: right !important; 
+        direction: rtl !important; 
+        font-family: 'Vazirmatn', Tahoma, sans-serif !important;
     }
-    .stMarkdown h1, .stMarkdown h2, .stMarkdown h3 { color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 5px;}
+    
+    .stApp h1, .stApp h2, .stApp h3 { 
+        color: #c6a87c !important; 
+        border-bottom: 1px solid #333; 
+        padding-bottom: 5px;
+    }
     
     /* استایل باکس‌های متن */
-    .stTextArea textarea { background-color: #121212 !important; color: #ffffff !important; direction: rtl !important; border: 1px solid #333 !important; border-radius: 10px !important; }
+    .stTextArea textarea { 
+        background-color: #121212 !important; 
+        color: #ffffff !important; 
+        direction: rtl !important; 
+        border: 1px solid #333 !important; 
+        border-radius: 10px !important; 
+    }
     
     /* استایل دکمه‌ها */
     .stButton>button { 
-        background-color: #c6a87c !important; color: #000 !important; font-weight: bold !important; 
-        border-radius: 8px !important; border: none !important; transition: 0.3s; width: 100%;
+        background-color: #c6a87c !important; 
+        color: #000 !important; 
+        font-weight: bold !important; 
+        border-radius: 8px !important; 
+        border: none !important; 
+        transition: 0.3s; 
+        width: 100%;
     }
     .stButton>button:hover { background-color: #ffd700 !important; }
 
@@ -189,6 +210,10 @@ st.markdown("""
     /* استایل Expander (آکاردئون) */
     .streamlit-expanderHeader { background-color: #1a1a1a !important; border-radius: 10px; color: #c6a87c !important; }
     .streamlit-expanderContent { background-color: #121212 !important; border: 1px solid #333; border-radius: 0 0 10px 10px; }
+
+    /* استایل باکس‌های اطلاعات و هشدار استریم‌لایت (Info, Warning, Success) */
+    div[data-testid="stNotification"] { background-color: #1a1a1a !important; border: 1px solid #333 !important; }
+    div[data-testid="stNotification"] * { color: #ffffff !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -201,7 +226,7 @@ st.markdown("<h4 style='color: #8a8d96; font-weight: 300; text-align: center;'>�
 # سایدبار - سیستم اشتراک (شبیه سازی)
 st.sidebar.markdown("### 💎 وضعیت حساب کاربری")
 st.sidebar.success("پلن رایگان (Free Plan)")
-st.sidebar.progress(0.3) # ۳۰ درصد مصرف شده
+st.sidebar.progress(0.3)
 st.sidebar.caption("تحلیل‌های باقی‌مانده: ۲ از ۳")
 st.sidebar.markdown("<hr>", unsafe_allow_html=True)
 
@@ -251,11 +276,12 @@ else:
                 db_mode, db_content = db_item
                 st.info(f"در حال نمایش تاریخچه: {db_mode}")
                 
+                # فورس کردن رنگ متن برای تاریخچه
                 if db_mode in ["Study Mode", "Teacher Mode"]:
                     components.html(db_content, height=800, scrolling=True)
                     st.download_button("دانلود فایل", data=db_content, file_name="history_output.html", mime="text/html")
                 else:
-                    st.markdown(db_content)
+                    st.markdown(f"<div style='color: white !important;'>{db_content}</div>", unsafe_allow_html=True)
             
             if st.button("بستن تاریخچه و بازگشت"):
                 del st.session_state.selected_history_id
@@ -281,7 +307,6 @@ else:
                 chunks = chunk_text(final_text, max_chars=15000)
                 total_chunks = len(chunks)
                 
-                # نوار پیشرفت حرفه‌ای
                 progress_bar = st.progress(0)
                 status_text = st.empty()
                 status_text.markdown("⏳ **در حال پردازش موازی بخش‌ها... لطفاً چند لحظه صبر کنید.**")
@@ -330,7 +355,6 @@ else:
 
                     st.success("✅ تحلیل با موفقیت انجام شد!")
 
-                    # استفاده از Expander برای جلوگیری از شلوغی
                     with st.expander("🦉 مشاهده تحلیل و جزوه (کلیک کنید)", expanded=True):
                         if mode == "Study Mode":
                             clean_text = re.sub(r'```html\n?', '', response_text)
@@ -362,12 +386,13 @@ else:
                         elif mode == "Teacher Mode":
                             clean_response = re.sub(r'```markdown\n?', '', response_text)
                             clean_response = re.sub(r'```\n?', '', clean_response)
-                            st.markdown(clean_response, unsafe_allow_html=True)
+                            # فورس کردن رنگ سفید برای خروجی مارک‌داون
+                            st.markdown(f"<div style='color: #ffffff !important; direction: rtl; text-align: right;'>{clean_response}</div>", unsafe_allow_html=True)
                             st.download_button("📥 دانلود فایل (Markdown)", data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
                             save_to_history("Teacher Mode", clean_response)
 
                         else: # Philosophy Mode
-                            st.markdown(response_text)
+                            st.markdown(f"<div style='color: #ffffff !important;'>{response_text}</div>", unsafe_allow_html=True)
                             save_to_history("Philosophy Mode", response_text)
 
                     with st.spinner("در حال به‌روزرسانی حافظه..."):
@@ -380,3 +405,4 @@ else:
 
             else:
                 st.warning("لطفاً متنی وارد کنید یا فایل PDF آپلود کنید.")
+
