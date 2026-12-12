@@ -159,49 +159,59 @@ TEACHER_MODE_SYSTEM_PROMPT = (
 )
 
 # ------------------------------------------
-# PAGE CONFIG & UI STYLING (FIXED CONTRAST & BUTTONS)
+# PAGE CONFIG & UI STYLING (THE ULTIMATE FIX)
 # ------------------------------------------
 st.set_page_config(page_title="Philo-AI | پریمیوم", page_icon="🏛️", layout="wide")
 
 st.markdown("""
 <style>
-    /* استایل کلی پس‌زمینه */
+    /* پس زمینه کل */
     .stApp { background-color: #0a0b10 !important; }
     
-    /* فورس کردن رنگ سفید برای متن‌های اصلی */
+    /* متن ها */
     .stApp p, .stApp span, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6 {
         color: #ffffff !important; 
         text-align: right !important; 
         direction: rtl !important; 
         font-family: 'Vazirmatn', Tahoma, sans-serif !important;
     }
+    .stApp h1, .stApp h2, .stApp h3 { color: #c6a87c !important; border-bottom: 1px solid #333; }
     
-    .stApp h1, .stApp h2, .stApp h3 { 
-        color: #c6a87c !important; 
-        border-bottom: 1px solid #333; 
-        padding-bottom: 5px;
-    }
-    
-    /* استایل تکست‌باکس */
-    .stTextArea textarea { 
+    /* تکست باکس ها */
+    .stTextArea textarea, .stTextInput input { 
         background-color: #121212 !important; 
         color: #ffffff !important; 
         direction: rtl !important; 
         text-align: right !important;
         border: 1px solid #333 !important; 
-        border-radius: 10px !important; 
+        border-radius: 8px !important; 
     }
-    
-    /* استایل دکمه منو (همبرگری) که قبلا دیده نمی‌شد */
-    [data-testid="collapsedControl"] { 
-        background-color: #1a1a1a !important; 
-        color: #c6a87c !important; 
-        border-radius: 50%;
-        margin: 10px;
-    }
-    [data-testid="collapsedControl"] svg { fill: #c6a87c !important; }
 
-    /* استایل دکمه‌های اصلی */
+    /* دکمه منوی همبرگری (بالا چپ) - کاملا طلایی با آیکون مشکی */
+    [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"] {
+        background-color: #c6a87c !important;
+        border-radius: 5px !important;
+        padding: 5px !important;
+        margin: 10px !important;
+    }
+    [data-testid="collapsedControl"] svg, [data-testid="stSidebarCollapsedControl"] svg {
+        fill: #000000 !important;
+    }
+
+    /* باکس آپلود فایل - کاملا تیره */
+    [data-testid="stFileUploaderDropzone"] {
+        background-color: #121212 !important;
+        border: 1px dashed #c6a87c !important;
+    }
+    [data-testid="stFileUploaderDropzone"] * {
+        color: #ffffff !important;
+    }
+    [data-testid="stFileUploaderDropzone"] button {
+        background-color: #c6a87c !important;
+        color: #000 !important;
+    }
+
+    /* دکمه های اصلی */
     .stButton>button { 
         background-color: #c6a87c !important; 
         color: #000 !important; 
@@ -213,7 +223,7 @@ st.markdown("""
     }
     .stButton>button:hover { background-color: #ffd700 !important; }
 
-    /* استایل دکمه دانلود که قبلا سفید بود */
+    /* دکمه دانلود */
     .stDownloadButton>button {
         background-color: #1a1a1a !important;
         color: #ffffff !important;
@@ -223,21 +233,21 @@ st.markdown("""
     }
     .stDownloadButton>button:hover { background-color: #333 !important; }
 
-    /* استایل سایدبار */
+    /* سایدبار */
     [data-testid="stSidebar"] { background-color: #0e0e0e !important; border-left: 1px solid #222; }
     [data-testid="stSidebar"] * { color: #ffffff !important; }
     
-    /* استایل باکس‌های اطلاعات استریم‌لایت (پلن رایگان) */
-    div[data-testid="stNotification"] { 
+    /* باکس های اطلاعات (آبی، سبز، زرد) */
+    div[data-testid="stAlert"] { 
         background-color: #1a1a1a !important; 
-        border: 1px solid #333 !important; 
+        border: 1px solid #c6a87c !important; 
         border-radius: 8px;
     }
-    div[data-testid="stNotification"] * { color: #ffffff !important; }
+    div[data-testid="stAlert"] * { color: #ffffff !important; }
 
-    /* استایل Expander (آکاردئون) */
-    .streamlit-expanderHeader { background-color: #1a1a1a !important; border-radius: 10px; color: #c6a87c !important; }
-    .streamlit-expanderContent { background-color: #121212 !important; border: 1px solid #333; border-radius: 0 0 10px 10px; }
+    /* Expander */
+    .streamlit-expanderHeader { background-color: #1a1a1a !important; border-radius: 8px; color: #c6a87c !important; }
+    .streamlit-expanderContent { background-color: #121212 !important; border: 1px solid #333; border-radius: 0 0 8px 8px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -299,11 +309,27 @@ else:
                 db_mode, db_content = db_item
                 st.info(f"در حال نمایش تاریخچه: {db_mode}")
                 
+                # نمایش تاریخچه با HTML خالص تا استریم‌لایت نتونه رنگ متن رو مشکی کنه
                 if db_mode in ["Study Mode", "Teacher Mode"]:
-                    components.html(db_content, height=800, scrolling=True)
-                    st.download_button("📥 دانلود فایل (HTML)", data=db_content, file_name="history_output.html", mime="text/html")
+                    if db_mode == "Teacher Mode":
+                        # تبدیل مارک‌داون به HTML با استایل سفید
+                        html_history = f"""
+                        <div style="background-color: #0a0b10; color: #ffffff; font-family: Tahoma; direction: rtl; text-align: right; padding: 20px; line-height: 1.8;">
+                            {db_content.replace(chr(10), '<br>')}
+                        </div>
+                        """
+                        components.html(html_history, height=800, scrolling=True)
+                        st.download_button("📥 دانلود فایل (Markdown)", data=db_content, file_name="history_output.md", mime="text/markdown")
+                    else:
+                        components.html(db_content, height=800, scrolling=True)
+                        st.download_button("📥 دانلود فایل (HTML)", data=db_content, file_name="history_output.html", mime="text/html")
                 else:
-                    st.markdown(f"<div style='color: white !important;'>{db_content}</div>", unsafe_allow_html=True)
+                    html_history = f"""
+                    <div style="background-color: #0a0b10; color: #ffffff; font-family: Tahoma; direction: rtl; text-align: right; padding: 20px; line-height: 1.8;">
+                        {db_content.replace(chr(10), '<br>')}
+                    </div>
+                    """
+                    components.html(html_history, height=800, scrolling=True)
             
             if st.button("بستن تاریخچه و بازگشت"):
                 del st.session_state.selected_history_id
