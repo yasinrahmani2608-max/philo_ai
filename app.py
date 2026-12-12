@@ -159,18 +159,17 @@ TEACHER_MODE_SYSTEM_PROMPT = (
 )
 
 # ------------------------------------------
-# PAGE CONFIG & UI STYLING (FIXED & SURGICAL)
+# PAGE CONFIG & UI STYLING (FIXED CONTRAST & BUTTONS)
 # ------------------------------------------
 st.set_page_config(page_title="Philo-AI | پریمیوم", page_icon="🏛️", layout="wide")
 
-# فقط المان‌های متنی رو راست‌چین می‌کنیم تا ساختار استریم‌لایت خراب نشه
 st.markdown("""
 <style>
     /* استایل کلی پس‌زمینه */
     .stApp { background-color: #0a0b10 !important; }
     
-    /* فقط تگ‌های متنی راست‌چین و سفید بشن، به divهای ساختاری دست نزن */
-    .stApp p, .stApp span, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stMarkdown {
+    /* فورس کردن رنگ سفید برای متن‌های اصلی */
+    .stApp p, .stApp span, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6 {
         color: #ffffff !important; 
         text-align: right !important; 
         direction: rtl !important; 
@@ -193,7 +192,16 @@ st.markdown("""
         border-radius: 10px !important; 
     }
     
-    /* استایل دکمه‌ها */
+    /* استایل دکمه منو (همبرگری) که قبلا دیده نمی‌شد */
+    [data-testid="collapsedControl"] { 
+        background-color: #1a1a1a !important; 
+        color: #c6a87c !important; 
+        border-radius: 50%;
+        margin: 10px;
+    }
+    [data-testid="collapsedControl"] svg { fill: #c6a87c !important; }
+
+    /* استایل دکمه‌های اصلی */
     .stButton>button { 
         background-color: #c6a87c !important; 
         color: #000 !important; 
@@ -205,20 +213,31 @@ st.markdown("""
     }
     .stButton>button:hover { background-color: #ffd700 !important; }
 
+    /* استایل دکمه دانلود که قبلا سفید بود */
+    .stDownloadButton>button {
+        background-color: #1a1a1a !important;
+        color: #ffffff !important;
+        border: 1px solid #c6a87c !important;
+        border-radius: 8px !important;
+        width: 100%;
+    }
+    .stDownloadButton>button:hover { background-color: #333 !important; }
+
     /* استایل سایدبار */
     [data-testid="stSidebar"] { background-color: #0e0e0e !important; border-left: 1px solid #222; }
     [data-testid="stSidebar"] * { color: #ffffff !important; }
     
+    /* استایل باکس‌های اطلاعات استریم‌لایت (پلن رایگان) */
+    div[data-testid="stNotification"] { 
+        background-color: #1a1a1a !important; 
+        border: 1px solid #333 !important; 
+        border-radius: 8px;
+    }
+    div[data-testid="stNotification"] * { color: #ffffff !important; }
+
     /* استایل Expander (آکاردئون) */
     .streamlit-expanderHeader { background-color: #1a1a1a !important; border-radius: 10px; color: #c6a87c !important; }
     .streamlit-expanderContent { background-color: #121212 !important; border: 1px solid #333; border-radius: 0 0 10px 10px; }
-
-    /* استایل باکس‌های اطلاعات استریم‌لایت */
-    div[data-testid="stNotification"] { background-color: #1a1a1a !important; border: 1px solid #333 !important; }
-    div[data-testid="stNotification"] * { color: #ffffff !important; }
-
-    /* فورس کردن رنگ سفید برای مارک‌داون‌های تولید شده در تاریخچه */
-    [data-testid="stMarkdownContainer"] { color: #ffffff !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -280,28 +299,11 @@ else:
                 db_mode, db_content = db_item
                 st.info(f"در حال نمایش تاریخچه: {db_mode}")
                 
-                # برای تاریخچه، محتوا رو چه HTML باشه چه مارک‌داون، توی کامپوننت HTML رندر می‌کنیم تا استایلش حفظ بشه
                 if db_mode in ["Study Mode", "Teacher Mode"]:
-                    if db_mode == "Teacher Mode":
-                        # تبدیل مارک‌داون به HTML ساده برای نمایش درست سفید
-                        html_history = f"""
-                        <div style="background-color: #0a0b10; color: #ffffff; font-family: Tahoma; direction: rtl; text-align: right; padding: 20px; line-height: 1.8;">
-                            {db_content.replace('\n', '<br>')}
-                        </div>
-                        """
-                        components.html(html_history, height=800, scrolling=True)
-                        st.download_button("دانلود فایل (Markdown)", data=db_content, file_name="history_output.md", mime="text/markdown")
-                    else:
-                        components.html(db_content, height=800, scrolling=True)
-                        st.download_button("دانلود فایل (HTML)", data=db_content, file_name="history_output.html", mime="text/html")
+                    components.html(db_content, height=800, scrolling=True)
+                    st.download_button("📥 دانلود فایل (HTML)", data=db_content, file_name="history_output.html", mime="text/html")
                 else:
-                    # برای Philosophy Mode
-                    html_history = f"""
-                    <div style="background-color: #0a0b10; color: #ffffff; font-family: Tahoma; direction: rtl; text-align: right; padding: 20px; line-height: 1.8;">
-                        {db_content.replace('\n', '<br>')}
-                    </div>
-                    """
-                    components.html(html_history, height=800, scrolling=True)
+                    st.markdown(f"<div style='color: white !important;'>{db_content}</div>", unsafe_allow_html=True)
             
             if st.button("بستن تاریخچه و بازگشت"):
                 del st.session_state.selected_history_id
@@ -406,13 +408,12 @@ else:
                         elif mode == "Teacher Mode":
                             clean_response = re.sub(r'```markdown\n?', '', response_text)
                             clean_response = re.sub(r'```\n?', '', clean_response)
-                            # رندر مارک‌داون داخل یک div با رنگ سفید فورس شده
-                            st.markdown(f"<div style='color: #ffffff !important; direction: rtl; text-align: right; font-family: Tahoma;'>{clean_response}</div>", unsafe_allow_html=True)
+                            st.markdown(f"<div style='color: #ffffff !important; direction: rtl; text-align: right;'>{clean_response}</div>", unsafe_allow_html=True)
                             st.download_button("📥 دانلود فایل (Markdown)", data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
                             save_to_history("Teacher Mode", clean_response)
 
                         else: # Philosophy Mode
-                            st.markdown(f"<div style='color: #ffffff !important; direction: rtl; text-align: right;'>{response_text}</div>", unsafe_allow_html=True)
+                            st.markdown(f"<div style='color: #ffffff !important;'>{response_text}</div>", unsafe_allow_html=True)
                             save_to_history("Philosophy Mode", response_text)
 
                     with st.spinner("در حال به‌روزرسانی حافظه..."):
