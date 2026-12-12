@@ -159,7 +159,7 @@ TEACHER_MODE_SYSTEM_PROMPT = (
 )
 
 # ------------------------------------------
-# PAGE CONFIG & UI STYLING (CLEAN & FIXED)
+# PAGE CONFIG & UI STYLING (KILLING THE BUG)
 # ------------------------------------------
 st.set_page_config(page_title="Philo-AI | پریمیوم", page_icon="🏛️", layout="wide")
 
@@ -193,18 +193,18 @@ st.markdown("""
     }
 
     /* =========================================
-       دکمه تنظیمات (منوی همبرگری) بدون خراب کردن هدر
+       کشتن باگ دکمه تنظیمات در موبایل
        ========================================= */
     button[data-testid="stSidebarCollapsedControl"] {
-        background-color: #c6a87c !important;
-        border-radius: 8px !important;
-        margin: 10px !important;
-        border: none !important;
+        background-color: transparent !important;
+        font-size: 0 !important; /* مخفی کردن متن زائد */
+        color: transparent !important;
     }
     button[data-testid="stSidebarCollapsedControl"] svg {
-        fill: #000000 !important; 
-        width: 24px !important;
-        height: 24px !important;
+        fill: #c6a87c !important; 
+        color: #c6a87c !important;
+        width: 26px !important;
+        height: 26px !important;
     }
     /* ========================================= */
 
