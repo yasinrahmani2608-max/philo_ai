@@ -159,7 +159,7 @@ TEACHER_MODE_SYSTEM_PROMPT = (
 )
 
 # ------------------------------------------
-# PAGE CONFIG & UI STYLING (THE ULTIMATE FIX)
+# PAGE CONFIG & UI STYLING (CLEAN & FIXED)
 # ------------------------------------------
 st.set_page_config(page_title="Philo-AI | پریمیوم", page_icon="🏛️", layout="wide")
 
@@ -168,7 +168,7 @@ st.markdown("""
     /* پس زمینه کل */
     .stApp { background-color: #0a0b10 !important; }
     
-    /* هدر بالای صفحه (برای موبایل) */
+    /* هدر بالای صفحه */
     header[data-testid="stHeader"] {
         background-color: #0a0b10 !important;
     }
@@ -193,39 +193,26 @@ st.markdown("""
     }
 
     /* =========================================
-       جراحی دکمه تنظیمات (منوی همبرگری بالا چپ)
+       دکمه تنظیمات (منوی همبرگری) بدون خراب کردن هدر
        ========================================= */
     button[data-testid="stSidebarCollapsedControl"] {
         background-color: #c6a87c !important;
         border-radius: 8px !important;
-        padding: 6px 12px !important;
         margin: 10px !important;
-        display: flex !important;
-        flex-direction: row-reverse !important; /* متن سمت راست، آیکون سمت چپ */
-        align-items: center !important;
         border: none !important;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.3) !important;
     }
     button[data-testid="stSidebarCollapsedControl"] svg {
         fill: #000000 !important; 
-        width: 22px !important;
-        height: 22px !important;
-    }
-    /* تزریق کلمه تنظیمات به دکمه */
-    button[data-testid="stSidebarCollapsedControl"]::after {
-        content: "تنظیمات" !important;
-        color: #000000 !important;
-        font-weight: bold !important;
-        font-family: 'Vazirmatn', Tahoma, sans-serif !important;
-        font-size: 15px !important;
-        margin-right: 8px !important; 
+        width: 24px !important;
+        height: 24px !important;
     }
     /* ========================================= */
 
-    /* باکس آپلود فایل */
+    /* باکس آپلود فایل - کامل تیره */
     [data-testid="stFileUploaderDropzone"] {
         background-color: #121212 !important;
         border: 1px dashed #c6a87c !important;
+        border-radius: 8px;
     }
     [data-testid="stFileUploaderDropzone"] * {
         color: #ffffff !important;
@@ -334,7 +321,6 @@ else:
                 db_mode, db_content = db_item
                 st.info(f"در حال نمایش تاریخچه: {db_mode}")
                 
-                # نمایش تاریخچه با HTML خالص تا استریم‌لایت نتونه رنگ متن رو مشکی کنه
                 if db_mode in ["Study Mode", "Teacher Mode"]:
                     if db_mode == "Teacher Mode":
                         html_history = f"""
