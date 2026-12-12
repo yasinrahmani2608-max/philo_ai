@@ -8,9 +8,10 @@ import sqlite3
 import uuid
 import google.generativeai as genai
 from pypdf import PdfReader
+import concurrent.futures
 
 # ------------------------------------------
-# DATABASE SETUP
+# DATABASE SETUP (با اضافه شدن حافظه)
 # ------------------------------------------
 DB_FILE = 'philo_history.db'
 
@@ -19,6 +20,9 @@ def init_db():
     c = conn.cursor()
     c.execute('''CREATE TABLE IF NOT EXISTS history
                  (id TEXT PRIMARY KEY, mode TEXT, content TEXT, timestamp TEXT)''')
+    # جدول جدید برای حافظه
+    c.execute('''CREATE TABLE IF NOT EXISTS memory
+                 (id INTEGER PRIMARY KEY AUTOINCREMENT, summary TEXT, timestamp TEXT)''')
     conn.commit()
     conn.close()
 
@@ -46,13 +50,32 @@ def get_history_item(item_id):
     conn.close()
     return row
 
+def save_memory(summary_text):
+    if not summary_text: return
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+    # فقط ۳ حافظه آخر رو نگه می‌داریم که دیتابیس سنگین نشه
+    c.execute("INSERT INTO memory (summary, timestamp) VALUES (?, datetime('now', 'localtime'))", (summary_text,))
+    c.execute("DELETE FROM memory WHERE id NOT IN (SELECT id FROM memory ORDER BY id DESC LIMIT 3)")
+    conn.commit()
+    conn.close()
+
+def get_memory_context():
+    conn = sqlite3.connect(DB_FILE)
+    c = conn.cursor()
+    c.execute("SELECT summary FROM memory ORDER BY id DESC LIMIT 3")
+    rows = c.fetchall()
+    conn.close()
+    if rows:
+        return "\n".join([f"- {r[0]}" for r in rows])
+    return ""
+
 init_db()
 
 # ------------------------------------------
 # CHUNKING FUNCTION
 # ------------------------------------------
-def chunk_text(text, max_chars=20000):
-    """متن را به تکه‌های کوچک‌تر تقسیم می‌کند تا API تایم‌اوت نکند"""
+def chunk_text(text, max_chars=15000):
     chunks = []
     current_chunk = ""
     for paragraph in text.split('\n'):
@@ -193,7 +216,7 @@ else:
         if mode == "Study Mode":
             study_output_type = st.radio("نوع خروجی (Output Type):", ("جزوه درسی (Study Guide)", "آزمون تستی (Quiz)"))
         
-        uploaded_pdf = st.file_uploader("یا فایل PDF را آپلود کنید (حداکثر ۵۰ صفحه)", type="pdf")
+        uploaded_pdf = st.file_uploader("یا فایل PDF را آپلود کنید (حداکثر ۲۰۰ صفحه)", type="pdf")
         analyze_btn = st.button("پردازش و تحلیل")
 
     with col2:
@@ -232,64 +255,60 @@ else:
                 final_text = source_text
 
             if final_text:
+                # دریافت حافظه قبلی
+                past_memory = get_memory_context()
+                
                 # تیکه تیکه کردن متن
-                chunks = chunk_text(final_text, max_chars=20000)
+                chunks = chunk_text(final_text, max_chars=15000)
                 total_chunks = len(chunks)
                 
                 progress_bar = st.progress(0)
                 status_text = st.empty()
-                
-                combined_response_text = ""
-                total_time_spent = 0.0
+                status_text.info(f"⏳ در حال پردازش موازی {total_chunks} بخش... (لطفاً صبر کنید)")
 
-                for i, chunk in enumerate(chunks):
-                    start_time = time.time()
-                    status_text.info(f"⏳ در حال پردازش بخش {i+1} از {total_chunks}...")
-                    
+                if mode == "Study Mode":
+                    sys_prompt = QUIZ_MODE_SYSTEM_PROMPT if study_output_type == "آزمون تستی (Quiz)" else STUDY_MODE_SYSTEM_PROMPT
+                elif mode == "Teacher Mode":
+                    sys_prompt = TEACHER_MODE_SYSTEM_PROMPT
+                else:
+                    sys_prompt = "You are a world-class philosophy tutor. Respond ENTIRELY in Persian."
+
+                # تزریق حافظه به پرامپت سیستم
+                if past_memory:
+                    sys_prompt += f"\n\n[حافظه سیستم - در تحلیل‌های قبلی این موارد را یاد گرفته‌ای، به آن‌ها توجه کن]:\n{past_memory}"
+
+                def process_chunk(chunk_data):
+                    i, chunk, total = chunk_data
                     try:
-                        if mode == "Study Mode":
-                            if study_output_type == "آزمون تستی (Quiz)":
-                                sys_prompt = QUIZ_MODE_SYSTEM_PROMPT
-                            else:
-                                sys_prompt = STUDY_MODE_SYSTEM_PROMPT
-                        elif mode == "Teacher Mode":
-                            sys_prompt = TEACHER_MODE_SYSTEM_PROMPT
-                        else:
-                            sys_prompt = "You are a world-class philosophy tutor. Respond ENTIRELY in Persian."
-
-                        full_prompt = f"{sys_prompt}\n\nمتن اصلی (بخش {i+1} از {total_chunks}):\n{chunk}"
-
+                        full_prompt = f"{sys_prompt}\n\nمتن اصلی (بخش {i+1} از {total}):\n{chunk}"
                         response = model.generate_content(full_prompt)
-                        
-                        if response.text:
-                            combined_response_text += response.text + "\n"
-                            
+                        return i, response.text
                     except Exception as e:
-                        st.error(f"خطا در پردازش بخش {i+1}: {e}")
-                        break
-                    
-                    end_time = time.time()
-                    chunk_time = end_time - start_time
-                    total_time_spent += chunk_time
-                    
-                    # محاسبه زمان باقی‌مانده
-                    avg_time_per_chunk = total_time_spent / (i + 1)
-                    remaining_chunks = total_chunks - (i + 1)
-                    est_rem_time = int(avg_time_per_chunk * remaining_chunks)
-                    
-                    progress_bar.progress((i + 1) / total_chunks)
-                    if remaining_chunks > 0:
-                        status_text.info(f"✅ بخش {i+1} از {total_chunks} تحلیل شد. زمان تقریبی باقی‌مانده: {est_rem_time} ثانیه")
+                        return i, f"خطا در بخش {i+1}: {str(e)}"
 
+                tasks = [(i, chunk, total_chunks) for i, chunk in enumerate(chunks)]
+                results = [None] * total_chunks
+                completed = 0
+
+                # پردازش موازی
+                with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+                    futures = {executor.submit(process_chunk, task): task for task in tasks}
+                    
+                    for future in concurrent.futures.as_completed(futures):
+                        i, text = future.result()
+                        results[i] = text
+                        completed += 1
+                        progress_bar.progress(completed / total_chunks)
+                        status_text.info(f"✅ {completed} از {total_chunks} بخش پردازش شد.")
+
+                combined_response_text = "\n".join([r for r in results if r])
                 status_text.empty()
                 progress_bar.empty()
-                
-                response_text = combined_response_text
 
-                if not response_text.strip():
-                    st.error("پاسخی از هوش مصنوعی دریافت نشد. لطفاً دوباره تلاش کنید.")
+                if not combined_response_text.strip():
+                    st.error("پاسخی از هوش مصنوعی دریافت نشد.")
                 else:
-                    response_text = response_text.replace(r'\times', '×').replace(r'\mu', 'μ').replace(r'\sin', 'sin').replace(r'\cos', 'cos').replace(r'\theta', 'θ').replace(r'\frac', '').replace(r'\rightleftharpoons', '⇌').replace(r'\leftrightharpoons', '⇌').replace(r'\Delta', 'Δ').replace('\\', '')
+                    response_text = combined_response_text.replace(r'\times', '×').replace(r'\mu', 'μ').replace(r'\sin', 'sin').replace(r'\cos', 'cos').replace(r'\theta', 'θ').replace(r'\frac', '').replace(r'\rightleftharpoons', '⇌').replace(r'\leftrightharpoons', '⇌').replace(r'\Delta', 'Δ').replace('\\', '')
 
                     st.success("✅ تحلیل با موفقیت انجام شد!")
 
@@ -331,5 +350,15 @@ else:
                         st.markdown(response_text)
                         save_to_history("Philosophy Mode", response_text)
 
+                    # ذخیره خلاصه در حافظه
+                    with st.spinner("در حال به‌روزرسانی حافظه..."):
+                        try:
+                            mem_prompt = f"خلاصه‌ای در حد ۲ خط از تحلیل زیر بنویس تا در حافظه سیستم ذخیره شود:\n{combined_response_text[:5000]}"
+                            mem_resp = model.generate_content(mem_prompt)
+                            save_memory(mem_resp.text.strip())
+                        except:
+                            pass # اگه خطا داد، مهم نیست، اپ نباید کرش کنه
+
             else:
                 st.warning("لطفاً متنی وارد کنید یا فایل PDF آپلود کنید.")
+
