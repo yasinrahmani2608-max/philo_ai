@@ -11,7 +11,7 @@ from pypdf import PdfReader
 import concurrent.futures
 
 # ------------------------------------------
-# DATABASE SETUP (با اضافه شدن حافظه)
+# DATABASE SETUP
 # ------------------------------------------
 DB_FILE = 'philo_history.db'
 
@@ -20,7 +20,6 @@ def init_db():
     c = conn.cursor()
     c.execute('''CREATE TABLE IF NOT EXISTS history
                  (id TEXT PRIMARY KEY, mode TEXT, content TEXT, timestamp TEXT)''')
-    # جدول جدید برای حافظه
     c.execute('''CREATE TABLE IF NOT EXISTS memory
                  (id INTEGER PRIMARY KEY AUTOINCREMENT, summary TEXT, timestamp TEXT)''')
     conn.commit()
@@ -54,7 +53,6 @@ def save_memory(summary_text):
     if not summary_text: return
     conn = sqlite3.connect(DB_FILE)
     c = conn.cursor()
-    # فقط ۳ حافظه آخر رو نگه می‌داریم که دیتابیس سنگین نشه
     c.execute("INSERT INTO memory (summary, timestamp) VALUES (?, datetime('now', 'localtime'))", (summary_text,))
     c.execute("DELETE FROM memory WHERE id NOT IN (SELECT id FROM memory ORDER BY id DESC LIMIT 3)")
     conn.commit()
@@ -161,20 +159,36 @@ TEACHER_MODE_SYSTEM_PROMPT = (
 )
 
 # ------------------------------------------
-# PAGE CONFIG & CSS
+# PAGE CONFIG & UI STYLING (PREMIUM LOOK)
 # ------------------------------------------
-st.set_page_config(page_title="Philo-AI | کلاسیک", page_icon="🏛️", layout="wide")
+st.set_page_config(page_title="Philo-AI | پریمیوم", page_icon="🏛️", layout="wide")
 
 st.markdown("""
 <style>
+    /* استایل کلی */
     .stApp { background-color: #0a0b10; }
     .stMarkdown p, .stMarkdown span, .stMarkdown li, .stMarkdown h1, .stMarkdown h2, .stMarkdown h3 {
         color: #ffffff !important; text-align: right !important; direction: rtl !important; font-family: 'Vazirmatn', Tahoma, sans-serif !important;
     }
-    .stMarkdown h1, .stMarkdown h2, .stMarkdown h3 { color: #c6a87c !important; border-bottom: 1px solid #333; }
-    .stTextArea textarea { background-color: #1a1a1a !important; color: #ffffff !important; direction: rtl !important; }
-    [data-testid="stSidebar"] { background-color: #121212 !important; }
+    .stMarkdown h1, .stMarkdown h2, .stMarkdown h3 { color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 5px;}
+    
+    /* استایل باکس‌های متن */
+    .stTextArea textarea { background-color: #121212 !important; color: #ffffff !important; direction: rtl !important; border: 1px solid #333 !important; border-radius: 10px !important; }
+    
+    /* استایل دکمه‌ها */
+    .stButton>button { 
+        background-color: #c6a87c !important; color: #000 !important; font-weight: bold !important; 
+        border-radius: 8px !important; border: none !important; transition: 0.3s; width: 100%;
+    }
+    .stButton>button:hover { background-color: #ffd700 !important; }
+
+    /* استایل سایدبار */
+    [data-testid="stSidebar"] { background-color: #0e0e0e !important; border-left: 1px solid #222; }
     [data-testid="stSidebar"] * { color: #ffffff !important; }
+    
+    /* استایل Expander (آکاردئون) */
+    .streamlit-expanderHeader { background-color: #1a1a1a !important; border-radius: 10px; color: #c6a87c !important; }
+    .streamlit-expanderContent { background-color: #121212 !important; border: 1px solid #333; border-radius: 0 0 10px 10px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -182,7 +196,14 @@ st.markdown("""
 # UI
 # ------------------------------------------
 st.title("🏛️ فیلسوف‌یار (Philo-AI)")
-st.markdown("<h4 style='color: #8a8d96; font-weight: 300; text-align: center;'>دستیار هوشمند تحلیل متون</h4>", unsafe_allow_html=True)
+st.markdown("<h4 style='color: #8a8d96; font-weight: 300; text-align: center;'>دستیار هوشمند تحلیل متون | نسخه پریمیوم</h4>", unsafe_allow_html=True)
+
+# سایدبار - سیستم اشتراک (شبیه سازی)
+st.sidebar.markdown("### 💎 وضعیت حساب کاربری")
+st.sidebar.success("پلن رایگان (Free Plan)")
+st.sidebar.progress(0.3) # ۳۰ درصد مصرف شده
+st.sidebar.caption("تحلیل‌های باقی‌مانده: ۲ از ۳")
+st.sidebar.markdown("<hr>", unsafe_allow_html=True)
 
 mode = st.sidebar.radio("حالت پردازش", ("Philosophy Mode", "Study Mode", "Teacher Mode"))
 
@@ -217,7 +238,7 @@ else:
             study_output_type = st.radio("نوع خروجی (Output Type):", ("جزوه درسی (Study Guide)", "آزمون تستی (Quiz)"))
         
         uploaded_pdf = st.file_uploader("یا فایل PDF را آپلود کنید (حداکثر ۲۰۰ صفحه)", type="pdf")
-        analyze_btn = st.button("پردازش و تحلیل")
+        analyze_btn = st.button("پردازش و تحلیل پریمیوم 🚀")
 
     with col2:
         st.markdown("### 🦉 تحلیل و خروجی")
@@ -255,16 +276,15 @@ else:
                 final_text = source_text
 
             if final_text:
-                # دریافت حافظه قبلی
                 past_memory = get_memory_context()
                 
-                # تیکه تیکه کردن متن
                 chunks = chunk_text(final_text, max_chars=15000)
                 total_chunks = len(chunks)
                 
+                # نوار پیشرفت حرفه‌ای
                 progress_bar = st.progress(0)
                 status_text = st.empty()
-                status_text.info(f"⏳ در حال پردازش موازی {total_chunks} بخش... (لطفاً صبر کنید)")
+                status_text.markdown("⏳ **در حال پردازش موازی بخش‌ها... لطفاً چند لحظه صبر کنید.**")
 
                 if mode == "Study Mode":
                     sys_prompt = QUIZ_MODE_SYSTEM_PROMPT if study_output_type == "آزمون تستی (Quiz)" else STUDY_MODE_SYSTEM_PROMPT
@@ -273,9 +293,8 @@ else:
                 else:
                     sys_prompt = "You are a world-class philosophy tutor. Respond ENTIRELY in Persian."
 
-                # تزریق حافظه به پرامپت سیستم
                 if past_memory:
-                    sys_prompt += f"\n\n[حافظه سیستم - در تحلیل‌های قبلی این موارد را یاد گرفته‌ای، به آن‌ها توجه کن]:\n{past_memory}"
+                    sys_prompt += f"\n\n[حافظه سیستم - به این موارد توجه کن]:\n{past_memory}"
 
                 def process_chunk(chunk_data):
                     i, chunk, total = chunk_data
@@ -290,7 +309,6 @@ else:
                 results = [None] * total_chunks
                 completed = 0
 
-                # پردازش موازی
                 with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
                     futures = {executor.submit(process_chunk, task): task for task in tasks}
                     
@@ -299,7 +317,7 @@ else:
                         results[i] = text
                         completed += 1
                         progress_bar.progress(completed / total_chunks)
-                        status_text.info(f"✅ {completed} از {total_chunks} بخش پردازش شد.")
+                        status_text.markdown(f"✅ **{completed} از {total_chunks} بخش پردازش شد.**")
 
                 combined_response_text = "\n".join([r for r in results if r])
                 status_text.empty()
@@ -312,53 +330,53 @@ else:
 
                     st.success("✅ تحلیل با موفقیت انجام شد!")
 
-                    if mode == "Study Mode":
-                        clean_text = re.sub(r'```html\n?', '', response_text)
-                        clean_text = re.sub(r'```\n?', '', clean_text)
-                        
-                        full_dark_html = f"""
-                        <!DOCTYPE html>
-                        <html lang="fa" dir="rtl">
-                        <head>
-                            <meta charset="UTF-8">
-                            <style>
-                                body {{ background-color: #0a0b10; color: #ffffff !important; font-family: Tahoma, sans-serif; padding: 20px; line-height: 1.8; }}
-                                p, span, li, div {{ color: #ffffff !important; }}
-                                h1, h2, h3 {{ color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 5px; }}
-                                strong {{ color: #ffd700 !important; }}
-                                details {{ margin-bottom: 15px; background: #1a1a1a; padding: 10px; border-radius: 8px; }}
-                                summary {{ color: gold; cursor: pointer; font-weight: bold; }}
-                            </style>
-                        </head>
-                        <body>
-                            {clean_text}
-                        </body>
-                        </html>
-                        """
-                        components.html(full_dark_html, height=800, scrolling=True)
-                        st.download_button("دانلود فایل (HTML)", data=full_dark_html, file_name="study_guide.html", mime="text/html")
-                        save_to_history("Study Mode", full_dark_html)
+                    # استفاده از Expander برای جلوگیری از شلوغی
+                    with st.expander("🦉 مشاهده تحلیل و جزوه (کلیک کنید)", expanded=True):
+                        if mode == "Study Mode":
+                            clean_text = re.sub(r'```html\n?', '', response_text)
+                            clean_text = re.sub(r'```\n?', '', clean_text)
+                            
+                            full_dark_html = f"""
+                            <!DOCTYPE html>
+                            <html lang="fa" dir="rtl">
+                            <head>
+                                <meta charset="UTF-8">
+                                <style>
+                                    body {{ background-color: #121212; color: #ffffff !important; font-family: Tahoma, sans-serif; padding: 20px; line-height: 1.8; }}
+                                    p, span, li, div {{ color: #ffffff !important; }}
+                                    h1, h2, h3 {{ color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 5px; }}
+                                    strong {{ color: #ffd700 !important; }}
+                                    details {{ margin-bottom: 15px; background: #1a1a1a; padding: 10px; border-radius: 8px; }}
+                                    summary {{ color: gold; cursor: pointer; font-weight: bold; }}
+                                </style>
+                            </head>
+                            <body>
+                                {clean_text}
+                            </body>
+                            </html>
+                            """
+                            components.html(full_dark_html, height=600, scrolling=True)
+                            st.download_button("📥 دانلود فایل (HTML)", data=full_dark_html, file_name="study_guide.html", mime="text/html")
+                            save_to_history("Study Mode", full_dark_html)
 
-                    elif mode == "Teacher Mode":
-                        clean_response = re.sub(r'```markdown\n?', '', response_text)
-                        clean_response = re.sub(r'```\n?', '', clean_response)
-                        st.markdown(clean_response, unsafe_allow_html=True)
-                        st.download_button("دانلود فایل (Markdown)", data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
-                        save_to_history("Teacher Mode", clean_response)
+                        elif mode == "Teacher Mode":
+                            clean_response = re.sub(r'```markdown\n?', '', response_text)
+                            clean_response = re.sub(r'```\n?', '', clean_response)
+                            st.markdown(clean_response, unsafe_allow_html=True)
+                            st.download_button("📥 دانلود فایل (Markdown)", data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
+                            save_to_history("Teacher Mode", clean_response)
 
-                    else: # Philosophy Mode
-                        st.markdown(response_text)
-                        save_to_history("Philosophy Mode", response_text)
+                        else: # Philosophy Mode
+                            st.markdown(response_text)
+                            save_to_history("Philosophy Mode", response_text)
 
-                    # ذخیره خلاصه در حافظه
                     with st.spinner("در حال به‌روزرسانی حافظه..."):
                         try:
                             mem_prompt = f"خلاصه‌ای در حد ۲ خط از تحلیل زیر بنویس تا در حافظه سیستم ذخیره شود:\n{combined_response_text[:5000]}"
                             mem_resp = model.generate_content(mem_prompt)
                             save_memory(mem_resp.text.strip())
                         except:
-                            pass # اگه خطا داد، مهم نیست، اپ نباید کرش کنه
+                            pass 
 
             else:
                 st.warning("لطفاً متنی وارد کنید یا فایل PDF آپلود کنید.")
-
