@@ -168,6 +168,11 @@ st.markdown("""
     /* پس زمینه کل */
     .stApp { background-color: #0a0b10 !important; }
     
+    /* هدر بالای صفحه (برای موبایل) */
+    header[data-testid="stHeader"] {
+        background-color: #0a0b10 !important;
+    }
+
     /* متن ها */
     .stApp p, .stApp span, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6 {
         color: #ffffff !important; 
@@ -187,18 +192,37 @@ st.markdown("""
         border-radius: 8px !important; 
     }
 
-    /* دکمه منوی همبرگری (بالا چپ) - کاملا طلایی با آیکون مشکی */
-    [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"] {
+    /* =========================================
+       جراحی دکمه تنظیمات (منوی همبرگری بالا چپ)
+       ========================================= */
+    button[data-testid="stSidebarCollapsedControl"] {
         background-color: #c6a87c !important;
-        border-radius: 5px !important;
-        padding: 5px !important;
+        border-radius: 8px !important;
+        padding: 6px 12px !important;
         margin: 10px !important;
+        display: flex !important;
+        flex-direction: row-reverse !important; /* متن سمت راست، آیکون سمت چپ */
+        align-items: center !important;
+        border: none !important;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.3) !important;
     }
-    [data-testid="collapsedControl"] svg, [data-testid="stSidebarCollapsedControl"] svg {
-        fill: #000000 !important;
+    button[data-testid="stSidebarCollapsedControl"] svg {
+        fill: #000000 !important; 
+        width: 22px !important;
+        height: 22px !important;
     }
+    /* تزریق کلمه تنظیمات به دکمه */
+    button[data-testid="stSidebarCollapsedControl"]::after {
+        content: "تنظیمات" !important;
+        color: #000000 !important;
+        font-weight: bold !important;
+        font-family: 'Vazirmatn', Tahoma, sans-serif !important;
+        font-size: 15px !important;
+        margin-right: 8px !important; 
+    }
+    /* ========================================= */
 
-    /* باکس آپلود فایل - کاملا تیره */
+    /* باکس آپلود فایل */
     [data-testid="stFileUploaderDropzone"] {
         background-color: #121212 !important;
         border: 1px dashed #c6a87c !important;
@@ -209,6 +233,7 @@ st.markdown("""
     [data-testid="stFileUploaderDropzone"] button {
         background-color: #c6a87c !important;
         color: #000 !important;
+        font-weight: bold !important;
     }
 
     /* دکمه های اصلی */
@@ -237,7 +262,7 @@ st.markdown("""
     [data-testid="stSidebar"] { background-color: #0e0e0e !important; border-left: 1px solid #222; }
     [data-testid="stSidebar"] * { color: #ffffff !important; }
     
-    /* باکس های اطلاعات (آبی، سبز، زرد) */
+    /* باکس های اطلاعات (پلن رایگان) */
     div[data-testid="stAlert"] { 
         background-color: #1a1a1a !important; 
         border: 1px solid #c6a87c !important; 
@@ -312,7 +337,6 @@ else:
                 # نمایش تاریخچه با HTML خالص تا استریم‌لایت نتونه رنگ متن رو مشکی کنه
                 if db_mode in ["Study Mode", "Teacher Mode"]:
                     if db_mode == "Teacher Mode":
-                        # تبدیل مارک‌داون به HTML با استایل سفید
                         html_history = f"""
                         <div style="background-color: #0a0b10; color: #ffffff; font-family: Tahoma; direction: rtl; text-align: right; padding: 20px; line-height: 1.8;">
                             {db_content.replace(chr(10), '<br>')}
