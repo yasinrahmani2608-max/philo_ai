@@ -3,3 +3,4 @@ pypdf
 groq
 google-generativeai
 supabase
+markdown
