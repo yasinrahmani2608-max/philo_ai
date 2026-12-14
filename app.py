@@ -1,16 +1,14 @@
 import streamlit as st
 import streamlit.components.v1 as components
 import os
-import time
-import json
 import re
 import uuid
 import datetime
 import traceback
+import markdown
 import google.generativeai as genai
 from pypdf import PdfReader
-from supabase import create_client, Client
-import concurrent.futures
+from supabase import create_client
 
 # ------------------------------------------
 # SUPABASE DATABASE SETUP
@@ -19,11 +17,15 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
 
 supabase = None
-if SUPABASE_URL and SUPABASE_KEY:
+supabase_error = ""
+
+if not SUPABASE_URL or not SUPABASE_KEY:
+    supabase_error = "SUPABASE_URL یا SUPABASE_KEY در Secrets وجود ندارد."
+else:
     try:
         supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
     except Exception as e:
-        st.error(f"خطا در اتصال به دیتابیس Supabase: {e}")
+        supabase_error = f"{e}"
 
 def save_to_history(mode, content):
     if not supabase:
@@ -38,7 +40,7 @@ def save_to_history(mode, content):
             "timestamp": now
         }).execute()
     except Exception as e:
-        print(f"History Save Error: {e}")
+        st.session_state["db_last_error"] = f"History Save Error: {e}"
 
 def get_history():
     if not supabase:
@@ -47,7 +49,7 @@ def get_history():
         res = supabase.table("history").select("id, mode, timestamp").order("timestamp", desc=True).limit(10).execute()
         return [(r["id"], r["mode"], r["timestamp"]) for r in res.data]
     except Exception as e:
-        print(f"History Fetch Error: {e}")
+        st.session_state["db_last_error"] = f"History Fetch Error: {e}"
         return []
 
 def get_history_item(item_id):
@@ -58,7 +60,7 @@ def get_history_item(item_id):
         if res.data and len(res.data) > 0:
             return res.data[0]["mode"], res.data[0]["content"]
     except Exception as e:
-        print(f"History Item Error: {e}")
+        st.session_state["db_last_error"] = f"History Item Error: {e}"
     return None
 
 def save_memory(summary_text):
@@ -75,7 +77,7 @@ def save_memory(summary_text):
             old_ids = [r["id"] for r in rows[3:]]
             supabase.table("memory").delete().in_("id", old_ids).execute()
     except Exception as e:
-        print(f"Memory Save Error: {e}")
+        st.session_state["db_last_error"] = f"Memory Save Error: {e}"
 
 def get_memory_context():
     if not supabase:
@@ -85,7 +87,7 @@ def get_memory_context():
         if rows:
             return "\n".join([f"- {r['summary']}" for r in rows])
     except Exception as e:
-        print(f"Memory Fetch Error: {e}")
+        st.session_state["db_last_error"] = f"Memory Fetch Error: {e}"
     return ""
 
 # ------------------------------------------
@@ -106,6 +108,58 @@ def chunk_text(text, max_chars=15000):
     return chunks
 
 # ------------------------------------------
+# HELPER: MARKDOWN TO DARK HTML
+# ------------------------------------------
+def md_to_dark_html(md_text):
+    html_body = markdown.markdown(md_text, extensions=['extra', 'nl2br', 'sane_lists'])
+    return f"""
+    <!DOCTYPE html>
+    <html lang="fa" dir="rtl">
+    <head>
+        <meta charset="UTF-8">
+        <style>
+            body {{
+                background-color: #0a0b10;
+                color: #ffffff !important;
+                font-family: Tahoma, sans-serif;
+                padding: 20px;
+                line-height: 1.9;
+                direction: rtl;
+                text-align: right;
+            }}
+            p, span, li, td, th, blockquote {{
+                color: #ffffff !important;
+            }}
+            h1, h2, h3, h4 {{
+                color: #c6a87c !important;
+                border-bottom: 1px solid #333;
+                padding-bottom: 6px;
+                margin-top: 20px;
+            }}
+            strong, b {{
+                color: #ffd700 !important;
+            }}
+            ul, ol {{
+                padding-right: 25px;
+            }}
+            li {{
+                margin-bottom: 8px;
+            }}
+            code {{
+                background-color: #1a1a1a;
+                color: #ffd700;
+                padding: 2px 6px;
+                border-radius: 4px;
+            }}
+        </style>
+    </head>
+    <body>
+        {html_body}
+    </body>
+    </html>
+    """
+
+# ------------------------------------------
 # PROMPTS
 # ------------------------------------------
 STUDY_MODE_SYSTEM_PROMPT = (
@@ -116,7 +170,7 @@ STUDY_MODE_SYSTEM_PROMPT = (
     "Provide one mnemonic (شگرد حفظی) for the most difficult concept. Do not use academic jargon. "
     "\n\n"
     "CRITICAL MATH RULES:\n"
-    "1. DO NOT USE LATEX. NEVER use the backslash character '\'. Do not write \frac, \sin, or \theta.\n"
+    "1. DO NOT USE LATEX. NEVER use the backslash character '\'. Do not write \\frac, \\sin, or \\theta.\n"
     "2. Write fractions as (numerator / denominator). Example: (V_0 * sin(x) / g).\n"
     "3. Use actual Unicode symbols: θ instead of theta, π for pi, √ for square root, ^ for power.\n"
     "\n"
@@ -232,18 +286,12 @@ st.markdown("""
         color: #000 !important;
         font-weight: bold !important;
     }
-    /* درست کردن باکس سفید فایل آپلود شده و اسم سفید روی سفید */
     [data-testid="stFileUploaderFile"] {
         background-color: #1a1a1a !important;
         border: 1px solid #444 !important;
         border-radius: 6px !important;
     }
-    [data-testid="stFileUploaderFile"] * {
-        color: #ffffff !important;
-    }
-    [data-testid="stFileUploaderFile"] small {
-        color: #aaaaaa !important;
-    }
+    [data-testid="stFileUploaderFile"] * { color: #ffffff !important; }
     .stButton>button { 
         background-color: #c6a87c !important; 
         color: #000 !important; 
@@ -261,7 +309,6 @@ st.markdown("""
         border-radius: 8px !important;
         width: 100%;
     }
-    .stDownloadButton>button:hover { background-color: #333 !important; }
     [data-testid="stSidebar"] { background-color: #0e0e0e !important; border-left: 1px solid #222; }
     [data-testid="stSidebar"] * { color: #ffffff !important; }
     div[data-testid="stAlert"] { 
@@ -281,8 +328,10 @@ st.markdown("""
 st.title("🏛️ فیلسوف‌یار (Philo-AI)")
 st.markdown("<h4 style='color: #8a8d96; font-weight: 300; text-align: center;'>دستیار هوشمند تحلیل متون | نسخه پریمیوم</h4>", unsafe_allow_html=True)
 
-if not supabase:
-    st.sidebar.error("⚠️ دیتابیس Supabase وصل نیست! کلیدها را در Secrets چک کن.")
+if supabase_error:
+    st.sidebar.error(f"⚠️ خطای Supabase: {supabase_error}")
+if "db_last_error" in st.session_state:
+    st.sidebar.warning(st.session_state["db_last_error"])
 
 st.sidebar.markdown("### 💎 وضعیت حساب کاربری")
 st.sidebar.success("پلن رایگان (Free Plan)")
@@ -306,11 +355,46 @@ else:
 api_key = os.environ.get("GEMINI_API_KEY")
 
 if not api_key:
-    st.error("کلید API پیدا نشد! لطفاً در Secrets، GEMINI_API_KEY را تنظیم کنید.")
+    st.error("کلید API پیدا نشد! GEMINI_API_KEY را در Secrets چک کن.")
 else:
     genai.configure(api_key=api_key)
-    model = genai.GenerativeModel('gemini-3.8-flash')
-    
+
+    # زنجیره مدل‌ها: لحظه‌ای که 3.8 قفل کنه، فوری میره روی 3.5-flash-lite (سهمیه 500)
+    MODEL_CHAIN = [
+        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash",
+    ]
+
+    if "exhausted_models" not in st.session_state:
+        st.session_state.exhausted_models = set()
+
+    def is_quota_error(err_str):
+        e = err_str.lower()
+        return ("429" in e) or ("quota" in e) or ("resource_exhausted" in e) or ("rate limit" in e) or ("404" in e)
+
+    def generate_with_fallback(prompt, timeout=60):
+        last_err = None
+        for model_name in MODEL_CHAIN:
+            if model_name in st.session_state.exhausted_models:
+                continue
+            try:
+                m = genai.GenerativeModel(model_name)
+                resp = m.generate_content(
+                    prompt,
+                    request_options={"timeout": timeout}
+                )
+                return resp.text, model_name
+            except Exception as e:
+                err_str = str(e)
+                last_err = err_str
+                if is_quota_error(err_str):
+                    st.session_state.exhausted_models.add(model_name)
+                    continue
+                else:
+                    raise e
+        raise Exception(f"همه مدل‌های موجود قفل شدند یا سهمیه تمام شد. آخرین خطا: {last_err}")
+
     col1, col2 = st.columns([1, 1])
 
     with col1:
@@ -335,25 +419,13 @@ else:
                 db_mode, db_content = db_item
                 st.info(f"در حال نمایش تاریخچه: {db_mode}")
                 
-                if db_mode in ["Study Mode", "Teacher Mode"]:
-                    if db_mode == "Teacher Mode":
-                        html_history = f"""
-                        <div style="background-color: #0a0b10; color: #ffffff; font-family: Tahoma; direction: rtl; text-align: right; padding: 20px; line-height: 1.8;">
-                            {db_content.replace(chr(10), '<br>')}
-                        </div>
-                        """
-                        components.html(html_history, height=800, scrolling=True)
-                        st.download_button("📥 دانلود فایل (Markdown)", data=db_content, file_name="history_output.md", mime="text/markdown")
-                    else:
-                        components.html(db_content, height=800, scrolling=True)
-                        st.download_button("📥 دانلود فایل (HTML)", data=db_content, file_name="history_output.html", mime="text/html")
+                if db_mode == "Study Mode":
+                    components.html(db_content, height=800, scrolling=True)
+                    st.download_button("📥 دانلود فایل (HTML)", data=db_content, file_name="history_output.html", mime="text/html")
                 else:
-                    html_history = f"""
-                    <div style="background-color: #0a0b10; color: #ffffff; font-family: Tahoma; direction: rtl; text-align: right; padding: 20px; line-height: 1.8;">
-                        {db_content.replace(chr(10), '<br>')}
-                    </div>
-                    """
-                    components.html(html_history, height=800, scrolling=True)
+                    dark_html = md_to_dark_html(db_content)
+                    components.html(dark_html, height=800, scrolling=True)
+                    st.download_button("📥 دانلود فایل (Markdown)", data=db_content, file_name="history_output.md", mime="text/markdown")
             
             if st.button("بستن تاریخچه و بازگشت"):
                 del st.session_state.selected_history_id
@@ -379,10 +451,6 @@ else:
                 chunks = chunk_text(final_text, max_chars=15000)
                 total_chunks = len(chunks)
                 
-                progress_bar = st.progress(0)
-                status_text = st.empty()
-                status_text.markdown(f"⏳ **در حال پردازش {total_chunks} بخش... لطفاً صبر کنید.**")
-
                 if mode == "Study Mode":
                     sys_prompt = QUIZ_MODE_SYSTEM_PROMPT if study_output_type == "آزمون تستی (Quiz)" else STUDY_MODE_SYSTEM_PROMPT
                 elif mode == "Teacher Mode":
@@ -393,49 +461,34 @@ else:
                 if past_memory:
                     sys_prompt += f"\n\n[حافظه سیستم - به این موارد توجه کن]:\n{past_memory}"
 
-                def process_chunk(chunk_data):
-                    i, chunk, total = chunk_data
-                    try:
-                        full_prompt = f"{sys_prompt}\n\nمتن اصلی (بخش {i+1} از {total}):\n{chunk}"
-                        response = model.generate_content(
-                            full_prompt,
-                            request_options={"timeout": 60}
-                        )
-                        return i, response.text, None
-                    except Exception as e:
-                        return i, None, f"خطا در بخش {i+1}: {str(e)} | {traceback.format_exc()[-300:]}"
+                progress_bar = st.progress(0)
+                status_text = st.empty()
 
                 results = [None] * total_chunks
                 errors = []
-                completed = 0
+                used_models = set()
 
-                # برای یک بخش، مستقیم و بدون ترد اجرا کن تا گیر نکنه
-                if total_chunks == 1:
-                    i, text, err = process_chunk((0, chunks[0], 1))
-                    if err:
-                        errors.append(err)
-                    else:
-                        results[0] = text
-                    progress_bar.progress(1.0)
-                else:
-                    tasks = [(i, chunk, total_chunks) for i, chunk in enumerate(chunks)]
-                    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
-                        futures = {executor.submit(process_chunk, task): task for task in tasks}
-                        for future in concurrent.futures.as_completed(futures):
-                            i, text, err = future.result()
-                            if err:
-                                errors.append(err)
-                            else:
-                                results[i] = text
-                            completed += 1
-                            progress_bar.progress(completed / total_chunks)
-                            status_text.markdown(f"✅ **{completed} از {total_chunks} بخش پردازش شد.**")
+                # پرش فوری: اگه مدل اول تو استیت قفل باشه، از همون اول میره روی 3.5-flash-lite
+                for i, chunk in enumerate(chunks):
+                    status_text.markdown(f"⏳ **در حال پردازش بخش {i+1} از {total_chunks}...**")
+                    try:
+                        full_prompt = f"{sys_prompt}\n\nمتن اصلی (بخش {i+1} از {total_chunks}):\n{chunk}"
+                        text_out, used_model = generate_with_fallback(full_prompt, timeout=60)
+                        results[i] = text_out
+                        used_models.add(used_model)
+                    except Exception as e:
+                        errors.append(f"خطای بخش {i+1}: {str(e)}")
+                    
+                    progress_bar.progress((i + 1) / total_chunks)
 
                 status_text.empty()
                 progress_bar.empty()
 
+                if used_models:
+                    st.info(f"🤖 مدل(های) استفاده‌شده: {', '.join(used_models)}")
+
                 if errors:
-                    st.error("در پردازش خطا رخ داد:\n" + "\n".join(errors))
+                    st.error("\n".join(errors))
 
                 combined_response_text = "\n".join([r for r in results if r])
 
@@ -474,25 +527,19 @@ else:
                             st.download_button("📥 دانلود فایل (HTML)", data=full_dark_html, file_name="study_guide.html", mime="text/html")
                             save_to_history("Study Mode", full_dark_html)
 
-                        elif mode == "Teacher Mode":
+                        else:
                             clean_response = re.sub(r'```markdown\n?', '', response_text)
                             clean_response = re.sub(r'```\n?', '', clean_response)
-                            st.markdown(f"<div style='color: #ffffff !important; direction: rtl; text-align: right;'>{clean_response}</div>", unsafe_allow_html=True)
-                            st.download_button("📥 دانلود فایل (Markdown)", data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
-                            save_to_history("Teacher Mode", clean_response)
-
-                        else:
-                            st.markdown(f"<div style='color: #ffffff !important;'>{response_text}</div>", unsafe_allow_html=True)
-                            save_to_history("Philosophy Mode", response_text)
+                            dark_html = md_to_dark_html(clean_response)
+                            components.html(dark_html, height=600, scrolling=True)
+                            st.download_button("📥 دانلود فایل (Markdown)", data=clean_response, file_name="output.md", mime="text/markdown")
+                            save_to_history(mode, clean_response)
 
                     with st.spinner("در حال به‌روزرسانی حافظه..."):
                         try:
                             mem_prompt = f"خلاصه‌ای در حد ۲ خط از تحلیل زیر بنویس تا در حافظه سیستم ذخیره شود:\n{combined_response_text[:5000]}"
-                            mem_resp = model.generate_content(
-                                mem_prompt,
-                                request_options={"timeout": 30}
-                            )
-                            save_memory(mem_resp.text.strip())
+                            mem_text, _ = generate_with_fallback(mem_prompt, timeout=30)
+                            save_memory(mem_text.strip())
                         except:
                             pass 
 
