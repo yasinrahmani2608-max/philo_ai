@@ -5,6 +5,7 @@ import re
 import uuid
 import datetime
 import traceback
+import time
 import markdown
 import google.generativeai as genai
 from pypdf import PdfReader
@@ -91,9 +92,9 @@ def get_memory_context():
     return ""
 
 # ------------------------------------------
-# CHUNKING FUNCTION
+# CHUNKING FUNCTION (تیکه‌های کوچک‌تر برای جلوگیری از Timeout)
 # ------------------------------------------
-def chunk_text(text, max_chars=15000):
+def chunk_text(text, max_chars=6000):
     chunks = []
     current_chunk = ""
     for paragraph in text.split('\n'):
@@ -127,30 +128,12 @@ def md_to_dark_html(md_text):
                 direction: rtl;
                 text-align: right;
             }}
-            p, span, li, td, th, blockquote {{
-                color: #ffffff !important;
-            }}
-            h1, h2, h3, h4 {{
-                color: #c6a87c !important;
-                border-bottom: 1px solid #333;
-                padding-bottom: 6px;
-                margin-top: 20px;
-            }}
-            strong, b {{
-                color: #ffd700 !important;
-            }}
-            ul, ol {{
-                padding-right: 25px;
-            }}
-            li {{
-                margin-bottom: 8px;
-            }}
-            code {{
-                background-color: #1a1a1a;
-                color: #ffd700;
-                padding: 2px 6px;
-                border-radius: 4px;
-            }}
+            p, span, li, td, th, blockquote {{ color: #ffffff !important; }}
+            h1, h2, h3, h4 {{ color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 6px; margin-top: 20px; }}
+            strong, b {{ color: #ffd700 !important; }}
+            ul, ol {{ padding-right: 25px; }}
+            li {{ margin-bottom: 8px; }}
+            code {{ background-color: #1a1a1a; color: #ffd700; padding: 2px 6px; border-radius: 4px; }}
         </style>
     </head>
     <body>
@@ -160,7 +143,7 @@ def md_to_dark_html(md_text):
     """
 
 # ------------------------------------------
-# PROMPTS
+# PROMPTS (همون پرامپت‌های خودت)
 # ------------------------------------------
 STUDY_MODE_SYSTEM_PROMPT = (
     "You are a brilliant, no-nonsense Iranian Konkur tutor. Your job is to take "
@@ -359,7 +342,6 @@ if not api_key:
 else:
     genai.configure(api_key=api_key)
 
-    # زنجیره مدل‌ها: لحظه‌ای که 3.8 قفل کنه، فوری میره روی 3.5-flash-lite (سهمیه 500)
     MODEL_CHAIN = [
         "gemini-3.8-flash",
         "gemini-3.5-flash-lite",
@@ -371,29 +353,42 @@ else:
 
     def is_quota_error(err_str):
         e = err_str.lower()
-        return ("429" in e) or ("quota" in e) or ("resource_exhausted" in e) or ("rate limit" in e) or ("404" in e)
+        return ("429" in e) or ("quota" in e) or ("resource_exhausted" in e) or ("rate limit" in e)
 
-    def generate_with_fallback(prompt, timeout=60):
+    def is_retryable_error(err_str):
+        e = err_str.lower()
+        # 504 (DEADLINE_EXCEEDED) و 503 (UNAVAILABLE) معمولاً موقتی هستند
+        return ("504" in e) or ("deadline expired" in e) or ("503" in e) or ("unavailable" in e)
+
+    def generate_with_fallback(prompt, max_retries=3):
         last_err = None
         for model_name in MODEL_CHAIN:
             if model_name in st.session_state.exhausted_models:
                 continue
-            try:
-                m = genai.GenerativeModel(model_name)
-                resp = m.generate_content(
-                    prompt,
-                    request_options={"timeout": timeout}
-                )
-                return resp.text, model_name
-            except Exception as e:
-                err_str = str(e)
-                last_err = err_str
-                if is_quota_error(err_str):
-                    st.session_state.exhausted_models.add(model_name)
-                    continue
-                else:
+
+            for attempt in range(max_retries):
+                try:
+                    m = genai.GenerativeModel(model_name)
+                    # تایماوت دستی رو حذف کردیم تا سرور فرصت کافی داشته باشه
+                    resp = m.generate_content(prompt)
+                    return resp.text, model_name
+                except Exception as e:
+                    err_str = str(e)
+                    last_err = err_str
+
+                    if is_quota_error(err_str):
+                        st.session_state.exhausted_models.add(model_name)
+                        break  # برو مدل بعدی
+
+                    if is_retryable_error(err_str) and attempt < max_retries - 1:
+                        wait = 5 * (attempt + 1)
+                        time.sleep(wait)
+                        continue
+
+                    # خطای غیرمنتظره
                     raise e
-        raise Exception(f"همه مدل‌های موجود قفل شدند یا سهمیه تمام شد. آخرین خطا: {last_err}")
+
+        raise Exception(f"همه مدل‌ها قفل شدند یا با خطا مواجه شدند. آخرین خطا: {last_err}")
 
     col1, col2 = st.columns([1, 1])
 
@@ -448,7 +443,8 @@ else:
             if final_text:
                 past_memory = get_memory_context()
                 
-                chunks = chunk_text(final_text, max_chars=15000)
+                # تکه‌های کوچک‌تر (6000 کاراکتر) برای جلوگیری از Timeout
+                chunks = chunk_text(final_text, max_chars=6000)
                 total_chunks = len(chunks)
                 
                 if mode == "Study Mode":
@@ -468,12 +464,11 @@ else:
                 errors = []
                 used_models = set()
 
-                # پرش فوری: اگه مدل اول تو استیت قفل باشه، از همون اول میره روی 3.5-flash-lite
                 for i, chunk in enumerate(chunks):
                     status_text.markdown(f"⏳ **در حال پردازش بخش {i+1} از {total_chunks}...**")
                     try:
                         full_prompt = f"{sys_prompt}\n\nمتن اصلی (بخش {i+1} از {total_chunks}):\n{chunk}"
-                        text_out, used_model = generate_with_fallback(full_prompt, timeout=60)
+                        text_out, used_model = generate_with_fallback(full_prompt)
                         results[i] = text_out
                         used_models.add(used_model)
                     except Exception as e:
@@ -538,7 +533,7 @@ else:
                     with st.spinner("در حال به‌روزرسانی حافظه..."):
                         try:
                             mem_prompt = f"خلاصه‌ای در حد ۲ خط از تحلیل زیر بنویس تا در حافظه سیستم ذخیره شود:\n{combined_response_text[:5000]}"
-                            mem_text, _ = generate_with_fallback(mem_prompt, timeout=30)
+                            mem_text, _ = generate_with_fallback(mem_prompt)
                             save_memory(mem_text.strip())
                         except:
                             pass 
