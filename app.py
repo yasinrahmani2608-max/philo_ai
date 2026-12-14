@@ -4,71 +4,89 @@ import os
 import time
 import json
 import re
-import sqlite3
 import uuid
+import datetime
+import traceback
 import google.generativeai as genai
 from pypdf import PdfReader
+from supabase import create_client, Client
 import concurrent.futures
 
 # ------------------------------------------
-# DATABASE SETUP
+# SUPABASE DATABASE SETUP
 # ------------------------------------------
-DB_FILE = 'philo_history.db'
+SUPABASE_URL = os.environ.get("SUPABASE_URL")
+SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
 
-def init_db():
-    conn = sqlite3.connect(DB_FILE)
-    c = conn.cursor()
-    c.execute('''CREATE TABLE IF NOT EXISTS history
-                 (id TEXT PRIMARY KEY, mode TEXT, content TEXT, timestamp TEXT)''')
-    c.execute('''CREATE TABLE IF NOT EXISTS memory
-                 (id INTEGER PRIMARY KEY AUTOINCREMENT, summary TEXT, timestamp TEXT)''')
-    conn.commit()
-    conn.close()
+supabase = None
+if SUPABASE_URL and SUPABASE_KEY:
+    try:
+        supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+    except Exception as e:
+        st.error(f"خطا در اتصال به دیتابیس Supabase: {e}")
 
 def save_to_history(mode, content):
-    conn = sqlite3.connect(DB_FILE)
-    c = conn.cursor()
-    item_id = str(uuid.uuid4())[:8]
-    c.execute("INSERT INTO history VALUES (?, ?, ?, datetime('now', 'localtime'))", (item_id, mode, content))
-    conn.commit()
-    conn.close()
+    if not supabase:
+        return
+    try:
+        item_id = str(uuid.uuid4())[:8]
+        now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        supabase.table("history").insert({
+            "id": item_id,
+            "mode": mode,
+            "content": content,
+            "timestamp": now
+        }).execute()
+    except Exception as e:
+        print(f"History Save Error: {e}")
 
 def get_history():
-    conn = sqlite3.connect(DB_FILE)
-    c = conn.cursor()
-    c.execute("SELECT id, mode, timestamp FROM history ORDER BY timestamp DESC LIMIT 10")
-    rows = c.fetchall()
-    conn.close()
-    return rows
+    if not supabase:
+        return []
+    try:
+        res = supabase.table("history").select("id, mode, timestamp").order("timestamp", desc=True).limit(10).execute()
+        return [(r["id"], r["mode"], r["timestamp"]) for r in res.data]
+    except Exception as e:
+        print(f"History Fetch Error: {e}")
+        return []
 
 def get_history_item(item_id):
-    conn = sqlite3.connect(DB_FILE)
-    c = conn.cursor()
-    c.execute("SELECT mode, content FROM history WHERE id=?", (item_id,))
-    row = c.fetchone()
-    conn.close()
-    return row
+    if not supabase:
+        return None
+    try:
+        res = supabase.table("history").select("mode, content").eq("id", item_id).execute()
+        if res.data and len(res.data) > 0:
+            return res.data[0]["mode"], res.data[0]["content"]
+    except Exception as e:
+        print(f"History Item Error: {e}")
+    return None
 
 def save_memory(summary_text):
-    if not summary_text: return
-    conn = sqlite3.connect(DB_FILE)
-    c = conn.cursor()
-    c.execute("INSERT INTO memory (summary, timestamp) VALUES (?, datetime('now', 'localtime'))", (summary_text,))
-    c.execute("DELETE FROM memory WHERE id NOT IN (SELECT id FROM memory ORDER BY id DESC LIMIT 3)")
-    conn.commit()
-    conn.close()
+    if not summary_text or not supabase:
+        return
+    try:
+        now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        supabase.table("memory").insert({
+            "summary": summary_text,
+            "timestamp": now
+        }).execute()
+        rows = supabase.table("memory").select("id").order("id", desc=True).execute().data
+        if len(rows) > 3:
+            old_ids = [r["id"] for r in rows[3:]]
+            supabase.table("memory").delete().in_("id", old_ids).execute()
+    except Exception as e:
+        print(f"Memory Save Error: {e}")
 
 def get_memory_context():
-    conn = sqlite3.connect(DB_FILE)
-    c = conn.cursor()
-    c.execute("SELECT summary FROM memory ORDER BY id DESC LIMIT 3")
-    rows = c.fetchall()
-    conn.close()
-    if rows:
-        return "\n".join([f"- {r[0]}" for r in rows])
+    if not supabase:
+        return ""
+    try:
+        rows = supabase.table("memory").select("summary").order("id", desc=True).limit(3).execute().data
+        if rows:
+            return "\n".join([f"- {r['summary']}" for r in rows])
+    except Exception as e:
+        print(f"Memory Fetch Error: {e}")
     return ""
-
-init_db()
 
 # ------------------------------------------
 # CHUNKING FUNCTION
@@ -165,15 +183,8 @@ st.set_page_config(page_title="Philo-AI | پریمیوم", page_icon="🏛️", 
 
 st.markdown("""
 <style>
-    /* پس زمینه کل */
     .stApp { background-color: #0a0b10 !important; }
-    
-    /* هدر بالای صفحه */
-    header[data-testid="stHeader"] {
-        background-color: #0a0b10 !important;
-    }
-
-    /* متن ها */
+    header[data-testid="stHeader"] { background-color: #0a0b10 !important; }
     .stApp p, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6 {
         color: #ffffff !important; 
         text-align: right !important; 
@@ -181,8 +192,6 @@ st.markdown("""
         font-family: 'Vazirmatn', Tahoma, sans-serif !important;
     }
     .stApp h1, .stApp h2, .stApp h3 { color: #c6a87c !important; border-bottom: 1px solid #333; }
-    
-    /* تکست باکس ها */
     .stTextArea textarea, .stTextInput input { 
         background-color: #121212 !important; 
         color: #ffffff !important; 
@@ -191,22 +200,14 @@ st.markdown("""
         border: 1px solid #333 !important; 
         border-radius: 8px !important; 
     }
-
-    /* =========================================
-       حذف کامل دکمه زشت استریم‌لایت و ساخت دکمه تمیز
-       ========================================= */
-    button[data-testid="stSidebarCollapsedControl"] {
-        font-size: 0 !important; /* کشتن متن زائد */
-    }
-    button[data-testid="stSidebarCollapsedControl"] svg {
-        display: none !important; /* کشتن آیکون خراب */
-    }
+    button[data-testid="stSidebarCollapsedControl"] { font-size: 0 !important; }
+    button[data-testid="stSidebarCollapsedControl"] svg { display: none !important; }
     button[data-testid="stSidebarCollapsedControl"]::after {
-        content: "☰" !important; /* آیکون منوی تمیز */
+        content: "☰" !important;
         font-size: 26px !important;
         color: #000000 !important;
         font-family: sans-serif !important;
-        font-weight: bold;
+        font-weight: bold !important;
     }
     button[data-testid="stSidebarCollapsedControl"] {
         background-color: #c6a87c !important;
@@ -220,24 +221,29 @@ st.markdown("""
         margin: 10px !important;
         box-shadow: 0 4px 6px rgba(0,0,0,0.3) !important;
     }
-    /* ========================================= */
-
-    /* باکس آپلود فایل */
     [data-testid="stFileUploaderDropzone"] {
         background-color: #121212 !important;
         border: 1px dashed #c6a87c !important;
         border-radius: 8px;
     }
-    [data-testid="stFileUploaderDropzone"] * {
-        color: #ffffff !important;
-    }
+    [data-testid="stFileUploaderDropzone"] * { color: #ffffff !important; }
     [data-testid="stFileUploaderDropzone"] button {
         background-color: #c6a87c !important;
         color: #000 !important;
         font-weight: bold !important;
     }
-
-    /* دکمه های اصلی */
+    /* درست کردن باکس سفید فایل آپلود شده و اسم سفید روی سفید */
+    [data-testid="stFileUploaderFile"] {
+        background-color: #1a1a1a !important;
+        border: 1px solid #444 !important;
+        border-radius: 6px !important;
+    }
+    [data-testid="stFileUploaderFile"] * {
+        color: #ffffff !important;
+    }
+    [data-testid="stFileUploaderFile"] small {
+        color: #aaaaaa !important;
+    }
     .stButton>button { 
         background-color: #c6a87c !important; 
         color: #000 !important; 
@@ -248,8 +254,6 @@ st.markdown("""
         width: 100%;
     }
     .stButton>button:hover { background-color: #ffd700 !important; }
-
-    /* دکمه دانلود */
     .stDownloadButton>button {
         background-color: #1a1a1a !important;
         color: #ffffff !important;
@@ -258,20 +262,14 @@ st.markdown("""
         width: 100%;
     }
     .stDownloadButton>button:hover { background-color: #333 !important; }
-
-    /* سایدبار */
     [data-testid="stSidebar"] { background-color: #0e0e0e !important; border-left: 1px solid #222; }
     [data-testid="stSidebar"] * { color: #ffffff !important; }
-    
-    /* باکس های اطلاعات */
     div[data-testid="stAlert"] { 
         background-color: #1a1a1a !important; 
         border: 1px solid #c6a87c !important; 
         border-radius: 8px;
     }
     div[data-testid="stAlert"] * { color: #ffffff !important; }
-
-    /* Expander */
     .streamlit-expanderHeader { background-color: #1a1a1a !important; border-radius: 8px; color: #c6a87c !important; }
     .streamlit-expanderContent { background-color: #121212 !important; border: 1px solid #333; border-radius: 0 0 8px 8px; }
 </style>
@@ -282,6 +280,9 @@ st.markdown("""
 # ------------------------------------------
 st.title("🏛️ فیلسوف‌یار (Philo-AI)")
 st.markdown("<h4 style='color: #8a8d96; font-weight: 300; text-align: center;'>دستیار هوشمند تحلیل متون | نسخه پریمیوم</h4>", unsafe_allow_html=True)
+
+if not supabase:
+    st.sidebar.error("⚠️ دیتابیس Supabase وصل نیست! کلیدها را در Secrets چک کن.")
 
 st.sidebar.markdown("### 💎 وضعیت حساب کاربری")
 st.sidebar.success("پلن رایگان (Free Plan)")
@@ -302,7 +303,6 @@ else:
         if st.sidebar.button(f"🔹 {item_mode} - {item_time}", key=item_id):
             st.session_state.selected_history_id = item_id
 
-# Initialize Gemini API
 api_key = os.environ.get("GEMINI_API_KEY")
 
 if not api_key:
@@ -381,7 +381,7 @@ else:
                 
                 progress_bar = st.progress(0)
                 status_text = st.empty()
-                status_text.markdown("⏳ **در حال پردازش موازی بخش‌ها... لطفاً چند لحظه صبر کنید.**")
+                status_text.markdown(f"⏳ **در حال پردازش {total_chunks} بخش... لطفاً صبر کنید.**")
 
                 if mode == "Study Mode":
                     sys_prompt = QUIZ_MODE_SYSTEM_PROMPT if study_output_type == "آزمون تستی (Quiz)" else STUDY_MODE_SYSTEM_PROMPT
@@ -397,28 +397,47 @@ else:
                     i, chunk, total = chunk_data
                     try:
                         full_prompt = f"{sys_prompt}\n\nمتن اصلی (بخش {i+1} از {total}):\n{chunk}"
-                        response = model.generate_content(full_prompt)
-                        return i, response.text
+                        response = model.generate_content(
+                            full_prompt,
+                            request_options={"timeout": 60}
+                        )
+                        return i, response.text, None
                     except Exception as e:
-                        return i, f"خطا در بخش {i+1}: {str(e)}"
+                        return i, None, f"خطا در بخش {i+1}: {str(e)} | {traceback.format_exc()[-300:]}"
 
-                tasks = [(i, chunk, total_chunks) for i, chunk in enumerate(chunks)]
                 results = [None] * total_chunks
+                errors = []
                 completed = 0
 
-                with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
-                    futures = {executor.submit(process_chunk, task): task for task in tasks}
-                    
-                    for future in concurrent.futures.as_completed(futures):
-                        i, text = future.result()
-                        results[i] = text
-                        completed += 1
-                        progress_bar.progress(completed / total_chunks)
-                        status_text.markdown(f"✅ **{completed} از {total_chunks} بخش پردازش شد.**")
+                # برای یک بخش، مستقیم و بدون ترد اجرا کن تا گیر نکنه
+                if total_chunks == 1:
+                    i, text, err = process_chunk((0, chunks[0], 1))
+                    if err:
+                        errors.append(err)
+                    else:
+                        results[0] = text
+                    progress_bar.progress(1.0)
+                else:
+                    tasks = [(i, chunk, total_chunks) for i, chunk in enumerate(chunks)]
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+                        futures = {executor.submit(process_chunk, task): task for task in tasks}
+                        for future in concurrent.futures.as_completed(futures):
+                            i, text, err = future.result()
+                            if err:
+                                errors.append(err)
+                            else:
+                                results[i] = text
+                            completed += 1
+                            progress_bar.progress(completed / total_chunks)
+                            status_text.markdown(f"✅ **{completed} از {total_chunks} بخش پردازش شد.**")
 
-                combined_response_text = "\n".join([r for r in results if r])
                 status_text.empty()
                 progress_bar.empty()
+
+                if errors:
+                    st.error("در پردازش خطا رخ داد:\n" + "\n".join(errors))
+
+                combined_response_text = "\n".join([r for r in results if r])
 
                 if not combined_response_text.strip():
                     st.error("پاسخی از هوش مصنوعی دریافت نشد.")
@@ -462,14 +481,17 @@ else:
                             st.download_button("📥 دانلود فایل (Markdown)", data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
                             save_to_history("Teacher Mode", clean_response)
 
-                        else: # Philosophy Mode
+                        else:
                             st.markdown(f"<div style='color: #ffffff !important;'>{response_text}</div>", unsafe_allow_html=True)
                             save_to_history("Philosophy Mode", response_text)
 
                     with st.spinner("در حال به‌روزرسانی حافظه..."):
                         try:
                             mem_prompt = f"خلاصه‌ای در حد ۲ خط از تحلیل زیر بنویس تا در حافظه سیستم ذخیره شود:\n{combined_response_text[:5000]}"
-                            mem_resp = model.generate_content(mem_prompt)
+                            mem_resp = model.generate_content(
+                                mem_prompt,
+                                request_options={"timeout": 30}
+                            )
                             save_memory(mem_resp.text.strip())
                         except:
                             pass 
