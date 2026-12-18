@@ -5,6 +5,7 @@ import re
 import uuid
 import datetime
 import time
+import concurrent.futures
 import markdown
 import google.generativeai as genai
 from pypdf import PdfReader
@@ -91,26 +92,29 @@ def get_memory_context():
     return ""
 
 # ------------------------------------------
-# CHUNKING FUNCTION (2500 chars = سریع و بدون هنگ)
+# CHUNKING FUNCTION (9000 chars ≈ 4-5 pages per chunk)
 # ------------------------------------------
-def chunk_text(text, max_chars=2500):
+def chunk_text(text, max_chars=9000):
+    paragraphs = [p.strip() for p in text.split('\n') if p.strip()]
     chunks = []
-    current_chunk = ""
-    for paragraph in text.split('\n'):
-        if len(current_chunk) + len(paragraph) < max_chars:
-            current_chunk += paragraph + '\n'
+    current = ""
+    for p in paragraphs:
+        if len(current) + len(p) + 1 <= max_chars:
+            current = (current + "\n" + p).strip()
         else:
-            if current_chunk:
-                chunks.append(current_chunk.strip())
-            if len(paragraph) > max_chars:
-                for j in range(0, len(paragraph), max_chars):
-                    chunks.append(paragraph[j:j+max_chars])
-                current_chunk = ""
+            if current:
+                chunks.append(current)
+            if len(p) > max_chars:
+                for j in range(0, len(p), max_chars):
+                    part = p[j:j+max_chars].strip()
+                    if part:
+                        chunks.append(part)
+                current = ""
             else:
-                current_chunk = paragraph + '\n'
-    if current_chunk.strip():
-        chunks.append(current_chunk.strip())
-    return [c for c in chunks if c.strip()]
+                current = p
+    if current:
+        chunks.append(current)
+    return chunks
 
 # ------------------------------------------
 # HELPER: MARKDOWN TO DARK HTML
@@ -182,7 +186,7 @@ STUDY_MODE_SYSTEM_PROMPT = (
     "CRITICAL: Do NOT wrap your HTML output in Markdown code blocks (no ```html). Just output the raw HTML tags directly."
 )
 
-QUIZ_MODE_SYSTEM_PROMPT = r"""You are a strict Iranian teacher. Based only on the provided text, create exactly 5 multiple-choice questions with 4 options each. Write all question text and options in fluent Persian.
+QUIZ_MODE_SYSTEM_PROMPT = r"""You are a strict Iranian teacher. Based only on the provided text, create multiple-choice questions with 4 options each. Write all question text and options in fluent Persian.
 
 Return ONLY a complete, valid, self-contained HTML snippet. Do not wrap it in Markdown or ```html code fences. Wrap the entire generated output—including the style element, all question and general text, buttons, and script—inside exactly one outer div with this exact inline style: <div style="color: #ffffff; font-family: Tahoma, sans-serif; direction: rtl; text-align: right;"> ... </div>. Do not leave any text outside this wrapper. Include a <style> element, the questions and buttons, then a <script> element at the very end inside the wrapper.
 
@@ -208,9 +212,9 @@ function checkAnswer(btn, isCorrect, groupId) {
 }
 Output no JavaScript other than the exact function above and no HTML outside the self-contained quiz snippet."""
 
-TEACHER_MODE_SYSTEM_PROMPT = (
+TEACHER_MODE_SYSTEM_PROMPT_BASE = (
     "You are an expert Iranian exam designer and teacher. Based on the provided textbook text, "
-    "generate exactly 20 high-quality, conceptual multiple-choice questions (4 options each). "
+    "generate exactly {q_count} high-quality, conceptual multiple-choice questions (4 options each). "
     "The questions must be deep and analytical, not just rote memorization. "
     "Include common student misconceptions as wrong options (distractors). "
     "At the very end, provide a detailed Answer Key (پاسخنامه تشریحی) explaining why the correct answer is right and why the distractors are wrong. "
@@ -348,10 +352,9 @@ else:
 
     MODEL_CHAIN = [
         "gemini-3.8-flash",
-        "gemini-3.5-flash-lite",
-        "gemini-2.5-flash",
         "gemini-2.0-flash",
         "gemini-1.5-flash",
+        "gemini-3.5-flash-lite",
     ]
 
     if "exhausted_models" not in st.session_state:
@@ -368,32 +371,26 @@ else:
             "not found" in e
         )
 
-    def generate_with_fallback(prompt, status_placeholder=None, timeout_sec=90):
+    def generate_with_fallback(prompt):
         last_err = None
         for model_name in MODEL_CHAIN:
             if model_name in st.session_state.exhausted_models:
                 continue
 
-            for attempt in range(2):  # حداکثر ۲ بار تلاش برای هر مدل
+            for attempt in range(2):
                 try:
-                    if status_placeholder is not None:
-                        status_placeholder.markdown(f"⏳ **در حال ارسال درخواست به مدل `{model_name}` (تلاش {attempt+1})...**")
-
                     m = genai.GenerativeModel(model_name)
                     resp = m.generate_content(
                         prompt,
-                        request_options={"timeout": timeout_sec}
+                        request_options={"timeout": 180}
                     )
                     return resp.text, model_name
-
                 except Exception as e:
                     err_str = str(e)
                     last_err = err_str
-
                     if is_quota_or_missing(err_str):
                         st.session_state.exhausted_models.add(model_name)
-                        break  # فوری برو مدل بعدی
-
+                        break
                     if attempt == 0:
                         time.sleep(2)
                         continue
@@ -451,47 +448,72 @@ else:
             elif source_text:
                 final_text = source_text
 
-            if not final_text.strip() or len(final_text.strip()) < 50:
-                st.warning("متن معتبری پیدا نشد. اگر PDF اسکن‌شده (عکس‌دار) است، متن آن قابل استخراج نیست؛ متن را پیست کنید.")
+            if not final_text.strip() or len(final_text.strip()) < 30:
+                st.warning("متن معتبری پیدا نشد. اگر PDF اسکن‌شده (عکس‌دار) است، متن آن قابل استخراج نیست؛ متن را پیست کن.")
             else:
                 past_memory = get_memory_context()
                 
-                chunks = chunk_text(final_text, max_chars=2500)
+                chunks = chunk_text(final_text, max_chars=9000)
                 total_chunks = len(chunks)
+                st.info(f"📄 طول متن: {len(final_text)} کاراکتر | تعداد بخش‌ها: {total_chunks} (پردازش موازی)")
                 
-                if mode == "Study Mode":
-                    sys_prompt = QUIZ_MODE_SYSTEM_PROMPT if study_output_type == "آزمون تستی (Quiz)" else STUDY_MODE_SYSTEM_PROMPT
-                elif mode == "Teacher Mode":
-                    sys_prompt = TEACHER_MODE_SYSTEM_PROMPT
+                # تعیین تعداد سؤال متناسب با تعداد بخش‌ها برای Teacher Mode
+                if mode == "Teacher Mode":
+                    teacher_q = 20 if total_chunks == 1 else max(4, round(20 / total_chunks))
                 else:
-                    sys_prompt = "You are a world-class philosophy tutor. Respond ENTIRELY in Persian."
+                    teacher_q = 20
 
-                if past_memory:
-                    sys_prompt += f"\n\n[حافظه سیستم - به این موارد توجه کن]:\n{past_memory}"
+                def process_chunk(chunk_data):
+                    i, chunk = chunk_data
+                    try:
+                        if mode == "Study Mode":
+                            sys_prompt = QUIZ_MODE_SYSTEM_PROMPT if study_output_type == "آزمون تستی (Quiz)" else STUDY_MODE_SYSTEM_PROMPT
+                        elif mode == "Teacher Mode":
+                            sys_prompt = TEACHER_MODE_SYSTEM_PROMPT_BASE.format(q_count=teacher_q)
+                        else:
+                            sys_prompt = "You are a world-class philosophy tutor. Respond ENTIRELY in Persian."
+
+                        if past_memory:
+                            sys_prompt += f"\n\n[حافظه سیستم - به این موارد توجه کن]:\n{past_memory}"
+
+                        full_prompt = f"{sys_prompt}\n\nمتن اصلی (بخش {i+1} از {total_chunks}):\n{chunk}"
+                        text_out, used_model = generate_with_fallback(full_prompt)
+                        return i, text_out, used_model, None
+                    except Exception as e:
+                        return i, None, None, f"خطای بخش {i+1}: {str(e)}"
 
                 progress_bar = st.progress(0)
                 status_text = st.empty()
+                status_text.markdown(f"⏳ **در حال پردازش موازی {total_chunks} بخش...**")
 
                 results = [None] * total_chunks
                 errors = []
                 used_models = set()
+                completed = 0
 
-                for i, chunk in enumerate(chunks):
-                    try:
-                        full_prompt = f"{sys_prompt}\n\nمتن اصلی (بخش {i+1} از {total_chunks}):\n{chunk}"
-                        text_out, used_model = generate_with_fallback(
-                            full_prompt,
-                            status_placeholder=status_text,
-                            timeout_sec=90
-                        )
+                tasks = [(i, chunk) for i, chunk in enumerate(chunks)]
+
+                if total_chunks == 1:
+                    i, text_out, used_model, err = process_chunk(tasks[0])
+                    if err:
+                        errors.append(err)
+                    else:
                         results[i] = text_out
                         used_models.add(used_model)
-                        status_text.markdown(f"✅ بخش {i+1} از {total_chunks} با مدل `{used_model}` تمام شد.")
-                    except Exception as e:
-                        errors.append(f"خطای بخش {i+1}: {str(e)}")
-                        status_text.markdown(f"❌ خطا در بخش {i+1}: {str(e)}")
-                    
-                    progress_bar.progress((i + 1) / total_chunks)
+                    progress_bar.progress(1.0)
+                else:
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
+                        futures = {executor.submit(process_chunk, task): task for task in tasks}
+                        for future in concurrent.futures.as_completed(futures):
+                            i, text_out, used_model, err = future.result()
+                            if err:
+                                errors.append(err)
+                            else:
+                                results[i] = text_out
+                                used_models.add(used_model)
+                            completed += 1
+                            progress_bar.progress(completed / total_chunks)
+                            status_text.markdown(f"✅ **{completed} از {total_chunks} بخش پردازش شد.**")
 
                 status_text.empty()
                 progress_bar.empty()
@@ -563,7 +585,8 @@ else:
                     with st.spinner("در حال به‌روزرسانی حافظه..."):
                         try:
                             mem_prompt = f"خلاصه‌ای در حد ۲ خط از تحلیل زیر بنویس تا در حافظه سیستم ذخیره شود:\n{combined_response_text[:3000]}"
-                            mem_text, _ = generate_with_fallback(mem_prompt, timeout_sec=45)
+                            mem_text, _ = generate_with_fallback(mem_prompt)
                             save_memory(mem_text.strip())
                         except:
                             pass
+            
