@@ -5,6 +5,7 @@ import re
 import uuid
 import datetime
 import time
+import threading
 import concurrent.futures
 import markdown
 import google.generativeai as genai
@@ -92,7 +93,7 @@ def get_memory_context():
     return ""
 
 # ------------------------------------------
-# CHUNKING FUNCTION (9000 chars ≈ 4-5 pages per chunk)
+# CHUNKING FUNCTION (9000 chars ≈ 4-5 pages)
 # ------------------------------------------
 def chunk_text(text, max_chars=9000):
     paragraphs = [p.strip() for p in text.split('\n') if p.strip()]
@@ -302,12 +303,17 @@ st.markdown("""
     }
     [data-testid="stSidebar"] { background-color: #0e0e0e !important; border-left: 1px solid #222; }
     [data-testid="stSidebar"] * { color: #ffffff !important; }
-    div[data-testid="stAlert"] { 
-        background-color: #1a1a1a !important; 
-        border: 1px solid #c6a87c !important; 
-        border-radius: 8px;
+
+    /* باکس‌های هشدار و خطا (آبی/صورتی/زرد) کاملا تیره و خوانا */
+    div[data-testid="stAlert"], div[data-testid="stNotification"], div[data-baseweb="notification"] {
+        background-color: #1a1a1a !important;
+        border: 1px solid #c6a87c !important;
+        border-radius: 8px !important;
     }
-    div[data-testid="stAlert"] * { color: #ffffff !important; }
+    div[data-testid="stAlert"] *, div[data-testid="stNotification"] *, div[data-baseweb="notification"] * {
+        color: #ffffff !important;
+    }
+
     .streamlit-expanderHeader { background-color: #1a1a1a !important; border-radius: 8px; color: #c6a87c !important; }
     .streamlit-expanderContent { background-color: #121212 !important; border: 1px solid #333; border-radius: 0 0 8px 8px; }
 </style>
@@ -357,10 +363,7 @@ else:
         "gemini-3.5-flash-lite",
     ]
 
-    if "exhausted_models" not in st.session_state:
-        st.session_state.exhausted_models = set()
-
-    def is_quota_or_missing(err_str):
+    def is_skip_model_error(err_str):
         e = err_str.lower()
         return (
             "429" in e or
@@ -368,35 +371,12 @@ else:
             "resource_exhausted" in e or
             "rate limit" in e or
             "404" in e or
-            "not found" in e
+            "not found" in e or
+            "504" in e or
+            "deadline expired" in e or
+            "503" in e or
+            "unavailable" in e
         )
-
-    def generate_with_fallback(prompt):
-        last_err = None
-        for model_name in MODEL_CHAIN:
-            if model_name in st.session_state.exhausted_models:
-                continue
-
-            for attempt in range(2):
-                try:
-                    m = genai.GenerativeModel(model_name)
-                    resp = m.generate_content(
-                        prompt,
-                        request_options={"timeout": 180}
-                    )
-                    return resp.text, model_name
-                except Exception as e:
-                    err_str = str(e)
-                    last_err = err_str
-                    if is_quota_or_missing(err_str):
-                        st.session_state.exhausted_models.add(model_name)
-                        break
-                    if attempt == 0:
-                        time.sleep(2)
-                        continue
-                    raise e
-
-        raise Exception(f"همه مدل‌ها قفل یا ناموجود بودند. آخرین خطا: {last_err}")
 
     col1, col2 = st.columns([1, 1])
 
@@ -457,11 +437,43 @@ else:
                 total_chunks = len(chunks)
                 st.info(f"📄 طول متن: {len(final_text)} کاراکتر | تعداد بخش‌ها: {total_chunks} (پردازش موازی)")
                 
-                # تعیین تعداد سؤال متناسب با تعداد بخش‌ها برای Teacher Mode
                 if mode == "Teacher Mode":
                     teacher_q = 20 if total_chunks == 1 else max(4, round(20 / total_chunks))
                 else:
                     teacher_q = 20
+
+                # متغیرهای محلی و ترد-سیف (بدون st.session_state در تردها)
+                exhausted_models = set()
+                exhausted_lock = threading.Lock()
+
+                def generate_with_fallback(prompt):
+                    last_err = None
+                    for model_name in MODEL_CHAIN:
+                        with exhausted_lock:
+                            if model_name in exhausted_models:
+                                continue
+
+                        for attempt in range(2):
+                            try:
+                                m = genai.GenerativeModel(model_name)
+                                resp = m.generate_content(
+                                    prompt,
+                                    request_options={"timeout": 180}
+                                )
+                                return resp.text, model_name
+                            except Exception as e:
+                                err_str = str(e)
+                                last_err = err_str
+                                if is_skip_model_error(err_str):
+                                    with exhausted_lock:
+                                        exhausted_models.add(model_name)
+                                    break
+                                if attempt == 0:
+                                    time.sleep(2)
+                                    continue
+                                raise e
+
+                    raise Exception(f"همه مدل‌ها قفل/خطا دادند. آخرین خطا: {last_err}")
 
                 def process_chunk(chunk_data):
                     i, chunk = chunk_data
@@ -589,4 +601,3 @@ else:
                             save_memory(mem_text.strip())
                         except:
                             pass
-            
