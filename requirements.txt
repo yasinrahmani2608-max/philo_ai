@@ -1,6 +1,5 @@
 streamlit
-pypdf
-groq
 google-generativeai
+pypdf
 supabase
 markdown
