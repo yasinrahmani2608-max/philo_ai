@@ -4,7 +4,6 @@ import os
 import re
 import uuid
 import datetime
-import traceback
 import time
 import markdown
 import google.generativeai as genai
@@ -92,9 +91,9 @@ def get_memory_context():
     return ""
 
 # ------------------------------------------
-# CHUNKING FUNCTION (تیکه‌های کوچک‌تر برای جلوگیری از Timeout)
+# CHUNKING FUNCTION (2500 chars = سریع و بدون هنگ)
 # ------------------------------------------
-def chunk_text(text, max_chars=6000):
+def chunk_text(text, max_chars=2500):
     chunks = []
     current_chunk = ""
     for paragraph in text.split('\n'):
@@ -102,11 +101,16 @@ def chunk_text(text, max_chars=6000):
             current_chunk += paragraph + '\n'
         else:
             if current_chunk:
-                chunks.append(current_chunk)
-            current_chunk = paragraph + '\n'
-    if current_chunk:
-        chunks.append(current_chunk)
-    return chunks
+                chunks.append(current_chunk.strip())
+            if len(paragraph) > max_chars:
+                for j in range(0, len(paragraph), max_chars):
+                    chunks.append(paragraph[j:j+max_chars])
+                current_chunk = ""
+            else:
+                current_chunk = paragraph + '\n'
+    if current_chunk.strip():
+        chunks.append(current_chunk.strip())
+    return [c for c in chunks if c.strip()]
 
 # ------------------------------------------
 # HELPER: MARKDOWN TO DARK HTML
@@ -143,7 +147,7 @@ def md_to_dark_html(md_text):
     """
 
 # ------------------------------------------
-# PROMPTS (همون پرامپت‌های خودت)
+# PROMPTS
 # ------------------------------------------
 STUDY_MODE_SYSTEM_PROMPT = (
     "You are a brilliant, no-nonsense Iranian Konkur tutor. Your job is to take "
@@ -153,7 +157,7 @@ STUDY_MODE_SYSTEM_PROMPT = (
     "Provide one mnemonic (شگرد حفظی) for the most difficult concept. Do not use academic jargon. "
     "\n\n"
     "CRITICAL MATH RULES:\n"
-    "1. DO NOT USE LATEX. NEVER use the backslash character '\'. Do not write \\frac, \\sin, or \\theta.\n"
+    "1. DO NOT USE LATEX. NEVER use the backslash character '\\'. Do not write \\frac, \\sin, or \\theta.\n"
     "2. Write fractions as (numerator / denominator). Example: (V_0 * sin(x) / g).\n"
     "3. Use actual Unicode symbols: θ instead of theta, π for pi, √ for square root, ^ for power.\n"
     "\n"
@@ -346,49 +350,56 @@ else:
         "gemini-3.8-flash",
         "gemini-3.5-flash-lite",
         "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-1.5-flash",
     ]
 
     if "exhausted_models" not in st.session_state:
         st.session_state.exhausted_models = set()
 
-    def is_quota_error(err_str):
+    def is_quota_or_missing(err_str):
         e = err_str.lower()
-        return ("429" in e) or ("quota" in e) or ("resource_exhausted" in e) or ("rate limit" in e)
+        return (
+            "429" in e or
+            "quota" in e or
+            "resource_exhausted" in e or
+            "rate limit" in e or
+            "404" in e or
+            "not found" in e
+        )
 
-    def is_retryable_error(err_str):
-        e = err_str.lower()
-        # 504 (DEADLINE_EXCEEDED) و 503 (UNAVAILABLE) معمولاً موقتی هستند
-        return ("504" in e) or ("deadline expired" in e) or ("503" in e) or ("unavailable" in e)
-
-    def generate_with_fallback(prompt, max_retries=3):
+    def generate_with_fallback(prompt, status_placeholder=None, timeout_sec=90):
         last_err = None
         for model_name in MODEL_CHAIN:
             if model_name in st.session_state.exhausted_models:
                 continue
 
-            for attempt in range(max_retries):
+            for attempt in range(2):  # حداکثر ۲ بار تلاش برای هر مدل
                 try:
+                    if status_placeholder is not None:
+                        status_placeholder.markdown(f"⏳ **در حال ارسال درخواست به مدل `{model_name}` (تلاش {attempt+1})...**")
+
                     m = genai.GenerativeModel(model_name)
-                    # تایماوت دستی رو حذف کردیم تا سرور فرصت کافی داشته باشه
-                    resp = m.generate_content(prompt)
+                    resp = m.generate_content(
+                        prompt,
+                        request_options={"timeout": timeout_sec}
+                    )
                     return resp.text, model_name
+
                 except Exception as e:
                     err_str = str(e)
                     last_err = err_str
 
-                    if is_quota_error(err_str):
+                    if is_quota_or_missing(err_str):
                         st.session_state.exhausted_models.add(model_name)
-                        break  # برو مدل بعدی
+                        break  # فوری برو مدل بعدی
 
-                    if is_retryable_error(err_str) and attempt < max_retries - 1:
-                        wait = 5 * (attempt + 1)
-                        time.sleep(wait)
+                    if attempt == 0:
+                        time.sleep(2)
                         continue
-
-                    # خطای غیرمنتظره
                     raise e
 
-        raise Exception(f"همه مدل‌ها قفل شدند یا با خطا مواجه شدند. آخرین خطا: {last_err}")
+        raise Exception(f"همه مدل‌ها قفل یا ناموجود بودند. آخرین خطا: {last_err}")
 
     col1, col2 = st.columns([1, 1])
 
@@ -440,11 +451,12 @@ else:
             elif source_text:
                 final_text = source_text
 
-            if final_text:
+            if not final_text.strip() or len(final_text.strip()) < 50:
+                st.warning("متن معتبری پیدا نشد. اگر PDF اسکن‌شده (عکس‌دار) است، متن آن قابل استخراج نیست؛ متن را پیست کنید.")
+            else:
                 past_memory = get_memory_context()
                 
-                # تکه‌های کوچک‌تر (6000 کاراکتر) برای جلوگیری از Timeout
-                chunks = chunk_text(final_text, max_chars=6000)
+                chunks = chunk_text(final_text, max_chars=2500)
                 total_chunks = len(chunks)
                 
                 if mode == "Study Mode":
@@ -465,14 +477,19 @@ else:
                 used_models = set()
 
                 for i, chunk in enumerate(chunks):
-                    status_text.markdown(f"⏳ **در حال پردازش بخش {i+1} از {total_chunks}...**")
                     try:
                         full_prompt = f"{sys_prompt}\n\nمتن اصلی (بخش {i+1} از {total_chunks}):\n{chunk}"
-                        text_out, used_model = generate_with_fallback(full_prompt)
+                        text_out, used_model = generate_with_fallback(
+                            full_prompt,
+                            status_placeholder=status_text,
+                            timeout_sec=90
+                        )
                         results[i] = text_out
                         used_models.add(used_model)
+                        status_text.markdown(f"✅ بخش {i+1} از {total_chunks} با مدل `{used_model}` تمام شد.")
                     except Exception as e:
                         errors.append(f"خطای بخش {i+1}: {str(e)}")
+                        status_text.markdown(f"❌ خطا در بخش {i+1}: {str(e)}")
                     
                     progress_bar.progress((i + 1) / total_chunks)
 
@@ -490,7 +507,19 @@ else:
                 if not combined_response_text.strip():
                     st.error("پاسخی از هوش مصنوعی دریافت نشد.")
                 else:
-                    response_text = combined_response_text.replace(r'\times', '×').replace(r'\mu', 'μ').replace(r'\sin', 'sin').replace(r'\cos', 'cos').replace(r'\theta', 'θ').replace(r'\frac', '').replace(r'\rightleftharpoons', '⇌').replace(r'\leftrightharpoons', '⇌').replace(r'\Delta', 'Δ').replace('\\', '')
+                    response_text = (
+                        combined_response_text
+                        .replace(r'\times', '×')
+                        .replace(r'\mu', 'μ')
+                        .replace(r'\sin', 'sin')
+                        .replace(r'\cos', 'cos')
+                        .replace(r'\theta', 'θ')
+                        .replace(r'\frac', '')
+                        .replace(r'\rightleftharpoons', '⇌')
+                        .replace(r'\leftrightharpoons', '⇌')
+                        .replace(r'\Delta', 'Δ')
+                        .replace('\\', '')
+                    )
 
                     st.success("✅ تحلیل با موفقیت انجام شد!")
 
@@ -528,15 +557,13 @@ else:
                             dark_html = md_to_dark_html(clean_response)
                             components.html(dark_html, height=600, scrolling=True)
                             st.download_button("📥 دانلود فایل (Markdown)", data=clean_response, file_name="output.md", mime="text/markdown")
+                            st.download_button("📥 دانلود فایل (HTML)", data=dark_html, file_name="output.html", mime="text/html")
                             save_to_history(mode, clean_response)
 
                     with st.spinner("در حال به‌روزرسانی حافظه..."):
                         try:
-                            mem_prompt = f"خلاصه‌ای در حد ۲ خط از تحلیل زیر بنویس تا در حافظه سیستم ذخیره شود:\n{combined_response_text[:5000]}"
-                            mem_text, _ = generate_with_fallback(mem_prompt)
+                            mem_prompt = f"خلاصه‌ای در حد ۲ خط از تحلیل زیر بنویس تا در حافظه سیستم ذخیره شود:\n{combined_response_text[:3000]}"
+                            mem_text, _ = generate_with_fallback(mem_prompt, timeout_sec=45)
                             save_memory(mem_text.strip())
                         except:
-                            pass 
-
-            else:
-                st.warning("لطفاً متنی وارد کنید یا فایل PDF آپلود کنید.")
+                            pass
