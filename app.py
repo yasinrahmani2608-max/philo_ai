@@ -13,6 +13,31 @@ from pypdf import PdfReader
 from supabase import create_client
 
 # ------------------------------------------
+# HELPER: CUSTOM DARK BOXES (NO WHITE-ON-WHITE)
+# ------------------------------------------
+def dark_box(text, border_color="#c6a87c", bg="#1a1a1a", text_color="#ffffff"):
+    st.markdown(
+        f"""
+        <div style="
+            background-color: {bg} !important;
+            color: {text_color} !important;
+            border: 1px solid {border_color} !important;
+            border-radius: 10px;
+            padding: 12px 15px;
+            margin: 8px 0;
+            direction: rtl;
+            text-align: right;
+            font-family: Tahoma, sans-serif;
+            font-size: 15px;
+            line-height: 1.7;
+        ">
+            {text}
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+# ------------------------------------------
 # SUPABASE DATABASE SETUP
 # ------------------------------------------
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
@@ -93,9 +118,9 @@ def get_memory_context():
     return ""
 
 # ------------------------------------------
-# CHUNKING FUNCTION (9000 chars ≈ 4-5 pages)
+# CHUNKING FUNCTION (11000 chars -> ~3 chunks for 20 pages)
 # ------------------------------------------
-def chunk_text(text, max_chars=9000):
+def chunk_text(text, max_chars=11000):
     paragraphs = [p.strip() for p in text.split('\n') if p.strip()]
     chunks = []
     current = ""
@@ -159,13 +184,11 @@ STUDY_MODE_SYSTEM_PROMPT = (
     "heavy textbook text and simplify it into fluent, easy-to-understand Persian for a high school student. "
     "Break down complex concepts into bullet points. Highlight key definitions and likely exam questions. "
     "CRITICAL: You must also extract 3 'Konkur Traps' (تله‌های تستی) and explain why students fall for them. "
-    "Provide one mnemonic (شگرد حفظی) for the most difficult concept. Do not use academic jargon. "
-    "\n\n"
+    "Provide one mnemonic (شگرد حفظی) for the most difficult concept. Do not use academic jargon. Keep explanations concise so output is fast.\n\n"
     "CRITICAL MATH RULES:\n"
     "1. DO NOT USE LATEX. NEVER use the backslash character '\\'. Do not write \\frac, \\sin, or \\theta.\n"
     "2. Write fractions as (numerator / denominator). Example: (V_0 * sin(x) / g).\n"
-    "3. Use actual Unicode symbols: θ instead of theta, π for pi, √ for square root, ^ for power.\n"
-    "\n"
+    "3. Use actual Unicode symbols: θ instead of theta, π for pi, √ for square root, ^ for power.\n\n"
     "CRITICAL FORMATTING RULES:\n"
     "1. DO NOT USE MARKDOWN TABLES. Use HTML <ul> and <li> for bullet points.\n"
     "2. Write the ENTIRE output in valid HTML format. Use <h3> for headers, <p> for paragraphs, <ul><li> for lists, and <strong> for bold text. Do NOT use markdown ** or ###.\n"
@@ -187,7 +210,7 @@ STUDY_MODE_SYSTEM_PROMPT = (
     "CRITICAL: Do NOT wrap your HTML output in Markdown code blocks (no ```html). Just output the raw HTML tags directly."
 )
 
-QUIZ_MODE_SYSTEM_PROMPT = r"""You are a strict Iranian teacher. Based only on the provided text, create multiple-choice questions with 4 options each. Write all question text and options in fluent Persian.
+QUIZ_MODE_SYSTEM_PROMPT = r"""You are a strict Iranian teacher. Based only on the provided text, create exactly 5 multiple-choice questions with 4 options each. Write all question text and options in fluent Persian.
 
 Return ONLY a complete, valid, self-contained HTML snippet. Do not wrap it in Markdown or ```html code fences. Wrap the entire generated output—including the style element, all question and general text, buttons, and script—inside exactly one outer div with this exact inline style: <div style="color: #ffffff; font-family: Tahoma, sans-serif; direction: rtl; text-align: right;"> ... </div>. Do not leave any text outside this wrapper. Include a <style> element, the questions and buttons, then a <script> element at the very end inside the wrapper.
 
@@ -218,8 +241,8 @@ TEACHER_MODE_SYSTEM_PROMPT_BASE = (
     "generate exactly {q_count} high-quality, conceptual multiple-choice questions (4 options each). "
     "The questions must be deep and analytical, not just rote memorization. "
     "Include common student misconceptions as wrong options (distractors). "
-    "At the very end, provide a detailed Answer Key (پاسخنامه تشریحی) explaining why the correct answer is right and why the distractors are wrong. "
-    "Write the entire output in standard Markdown format. NEVER use Markdown tables."
+    "At the very end, provide a concise Answer Key (پاسخنامه تشریحی) explaining why the correct answer is right and why distractors are wrong. "
+    "Write the entire output in standard Markdown format. NEVER use Markdown tables. Keep explanations concise."
 )
 
 # ------------------------------------------
@@ -229,22 +252,26 @@ st.set_page_config(page_title="Philo-AI | پریمیوم", page_icon="🏛️", 
 
 st.markdown("""
 <style>
-    .stApp { background-color: #0a0b10 !important; }
-    header[data-testid="stHeader"] { background-color: #0a0b10 !important; }
+    .stApp, header[data-testid="stHeader"] {
+        background-color: #0a0b10 !important;
+    }
     .stApp p, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6 {
-        color: #ffffff !important; 
-        text-align: right !important; 
-        direction: rtl !important; 
+        color: #ffffff !important;
+        text-align: right !important;
+        direction: rtl !important;
         font-family: 'Vazirmatn', Tahoma, sans-serif !important;
     }
-    .stApp h1, .stApp h2, .stApp h3 { color: #c6a87c !important; border-bottom: 1px solid #333; }
-    .stTextArea textarea, .stTextInput input { 
-        background-color: #121212 !important; 
-        color: #ffffff !important; 
-        direction: rtl !important; 
+    .stApp h1, .stApp h2, .stApp h3 {
+        color: #c6a87c !important;
+        border-bottom: 1px solid #333;
+    }
+    .stTextArea textarea, .stTextInput input {
+        background-color: #121212 !important;
+        color: #ffffff !important;
+        direction: rtl !important;
         text-align: right !important;
-        border: 1px solid #333 !important; 
-        border-radius: 8px !important; 
+        border: 1px solid #333 !important;
+        border-radius: 8px !important;
     }
     button[data-testid="stSidebarCollapsedControl"] { font-size: 0 !important; }
     button[data-testid="stSidebarCollapsedControl"] svg { display: none !important; }
@@ -284,13 +311,13 @@ st.markdown("""
         border-radius: 6px !important;
     }
     [data-testid="stFileUploaderFile"] * { color: #ffffff !important; }
-    .stButton>button { 
-        background-color: #c6a87c !important; 
-        color: #000 !important; 
-        font-weight: bold !important; 
-        border-radius: 8px !important; 
-        border: none !important; 
-        transition: 0.3s; 
+    .stButton>button {
+        background-color: #c6a87c !important;
+        color: #000 !important;
+        font-weight: bold !important;
+        border-radius: 8px !important;
+        border: none !important;
+        transition: 0.3s;
         width: 100%;
     }
     .stButton>button:hover { background-color: #ffd700 !important; }
@@ -301,21 +328,11 @@ st.markdown("""
         border-radius: 8px !important;
         width: 100%;
     }
-    [data-testid="stSidebar"] { background-color: #0e0e0e !important; border-left: 1px solid #222; }
+    [data-testid="stSidebar"] {
+        background-color: #0e0e0e !important;
+        border-left: 1px solid #222;
+    }
     [data-testid="stSidebar"] * { color: #ffffff !important; }
-
-    /* باکس‌های هشدار و خطا (آبی/صورتی/زرد) کاملا تیره و خوانا */
-    div[data-testid="stAlert"], div[data-testid="stNotification"], div[data-baseweb="notification"] {
-        background-color: #1a1a1a !important;
-        border: 1px solid #c6a87c !important;
-        border-radius: 8px !important;
-    }
-    div[data-testid="stAlert"] *, div[data-testid="stNotification"] *, div[data-baseweb="notification"] * {
-        color: #ffffff !important;
-    }
-
-    .streamlit-expanderHeader { background-color: #1a1a1a !important; border-radius: 8px; color: #c6a87c !important; }
-    .streamlit-expanderContent { background-color: #121212 !important; border: 1px solid #333; border-radius: 0 0 8px 8px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -326,12 +343,15 @@ st.title("🏛️ فیلسوف‌یار (Philo-AI)")
 st.markdown("<h4 style='color: #8a8d96; font-weight: 300; text-align: center;'>دستیار هوشمند تحلیل متون | نسخه پریمیوم</h4>", unsafe_allow_html=True)
 
 if supabase_error:
-    st.sidebar.error(f"⚠️ خطای Supabase: {supabase_error}")
+    dark_box(f"⚠️ خطای Supabase: {supabase_error}", border_color="#F44336")
 if "db_last_error" in st.session_state:
-    st.sidebar.warning(st.session_state["db_last_error"])
+    dark_box(f"⚠️ {st.session_state['db_last_error']}", border_color="#ffd700")
 
 st.sidebar.markdown("### 💎 وضعیت حساب کاربری")
-st.sidebar.success("پلن رایگان (Free Plan)")
+st.sidebar.markdown(
+    "<div style='background:#1a1a1a; color:#4CAF50; border:1px solid #c6a87c; border-radius:8px; padding:8px; text-align:center; font-weight:bold;'>پلن رایگان (Free Plan)</div>",
+    unsafe_allow_html=True
+)
 st.sidebar.progress(0.3)
 st.sidebar.caption("تحلیل‌های باقی‌مانده: ۲ از ۳")
 st.sidebar.markdown("<hr>", unsafe_allow_html=True)
@@ -342,7 +362,10 @@ st.sidebar.markdown("---")
 st.sidebar.markdown("### 📜 تاریخچه تحلیل‌ها")
 history_items = get_history()
 if not history_items:
-    st.sidebar.info("هنوز تحلیلی انجام نشده است.")
+    st.sidebar.markdown(
+        "<div style='background:#1a1a1a; color:#cccccc; border:1px solid #333; border-radius:8px; padding:8px; text-align:right;'>هنوز تحلیلی انجام نشده است.</div>",
+        unsafe_allow_html=True
+    )
 else:
     for item in history_items:
         item_id, item_mode, item_time = item
@@ -352,15 +375,16 @@ else:
 api_key = os.environ.get("GEMINI_API_KEY")
 
 if not api_key:
-    st.error("کلید API پیدا نشد! GEMINI_API_KEY را در Secrets چک کن.")
+    dark_box("❌ کلید API پیدا نشد! GEMINI_API_KEY را در Secrets چک کن.", border_color="#F44336")
 else:
     genai.configure(api_key=api_key)
 
+    # مدل سریع‌تر اول صف؛ مدل ۳.۸ آخر صف با تایم‌اوت کوتاه تا معطل نکنه
     MODEL_CHAIN = [
-        "gemini-3.8-flash",
-        "gemini-2.0-flash",
-        "gemini-1.5-flash",
-        "gemini-3.5-flash-lite",
+        ("gemini-3.5-flash-lite", 45),
+        ("gemini-2.0-flash", 45),
+        ("gemini-1.5-flash", 45),
+        ("gemini-3.8-flash", 25),
     ]
 
     def is_skip_model_error(err_str):
@@ -375,7 +399,8 @@ else:
             "504" in e or
             "deadline expired" in e or
             "503" in e or
-            "unavailable" in e
+            "unavailable" in e or
+            "timeout" in e
         )
 
     col1, col2 = st.columns([1, 1])
@@ -383,11 +408,11 @@ else:
     with col1:
         st.markdown("### 📜 ورودی متن")
         source_text = st.text_area("متن خود را پیست کنید:", height=250)
-        
+
         study_output_type = "جزوه درسی (Study Guide)"
         if mode == "Study Mode":
             study_output_type = st.radio("نوع خروجی (Output Type):", ("جزوه درسی (Study Guide)", "آزمون تستی (Quiz)"))
-        
+
         uploaded_pdf = st.file_uploader("یا فایل PDF را آپلود کنید (حداکثر ۲۰۰ صفحه)", type="pdf")
         analyze_btn = st.button("پردازش و تحلیل پریمیوم 🚀")
 
@@ -397,11 +422,11 @@ else:
         if "selected_history_id" in st.session_state:
             item_id = st.session_state.selected_history_id
             db_item = get_history_item(item_id)
-            
+
             if db_item:
                 db_mode, db_content = db_item
-                st.info(f"در حال نمایش تاریخچه: {db_mode}")
-                
+                dark_box(f"📜 در حال نمایش تاریخچه: <strong>{db_mode}</strong>")
+
                 if db_mode == "Study Mode":
                     components.html(db_content, height=800, scrolling=True)
                     st.download_button("📥 دانلود فایل (HTML)", data=db_content, file_name="history_output.html", mime="text/html")
@@ -409,7 +434,7 @@ else:
                     dark_html = md_to_dark_html(db_content)
                     components.html(dark_html, height=800, scrolling=True)
                     st.download_button("📥 دانلود فایل (Markdown)", data=db_content, file_name="history_output.md", mime="text/markdown")
-            
+
             if st.button("بستن تاریخچه و بازگشت"):
                 del st.session_state.selected_history_id
                 st.rerun()
@@ -424,54 +449,50 @@ else:
                         if extracted:
                             final_text += extracted + "\n"
                 except Exception as e:
-                    st.error(f"خطا در خواندن PDF: {e}")
+                    dark_box(f"❌ خطا در خواندن PDF: {e}", border_color="#F44336")
             elif source_text:
                 final_text = source_text
 
             if not final_text.strip() or len(final_text.strip()) < 30:
-                st.warning("متن معتبری پیدا نشد. اگر PDF اسکن‌شده (عکس‌دار) است، متن آن قابل استخراج نیست؛ متن را پیست کن.")
+                dark_box("⚠️ متن معتبری پیدا نشد. اگر PDF اسکن‌شده (عکس‌دار) است، متن آن قابل استخراج نیست؛ متن را پیست کن.", border_color="#ffd700")
             else:
                 past_memory = get_memory_context()
-                
-                chunks = chunk_text(final_text, max_chars=9000)
+
+                chunks = chunk_text(final_text, max_chars=11000)
                 total_chunks = len(chunks)
-                st.info(f"📄 طول متن: {len(final_text)} کاراکتر | تعداد بخش‌ها: {total_chunks} (پردازش موازی)")
-                
+                dark_box(f"📄 طول متن: {len(final_text)} کاراکتر | تعداد بخش‌ها: {total_chunks} (پردازش موازی سریع)")
+
                 if mode == "Teacher Mode":
-                    teacher_q = 20 if total_chunks == 1 else max(4, round(20 / total_chunks))
+                    teacher_q = 20 if total_chunks == 1 else max(5, round(20 / total_chunks))
                 else:
                     teacher_q = 20
 
-                # متغیرهای محلی و ترد-سیف (بدون st.session_state در تردها)
                 exhausted_models = set()
                 exhausted_lock = threading.Lock()
 
                 def generate_with_fallback(prompt):
                     last_err = None
-                    for model_name in MODEL_CHAIN:
+                    for model_name, timeout_sec in MODEL_CHAIN:
                         with exhausted_lock:
                             if model_name in exhausted_models:
                                 continue
 
-                        for attempt in range(2):
-                            try:
-                                m = genai.GenerativeModel(model_name)
-                                resp = m.generate_content(
-                                    prompt,
-                                    request_options={"timeout": 180}
-                                )
-                                return resp.text, model_name
-                            except Exception as e:
-                                err_str = str(e)
-                                last_err = err_str
-                                if is_skip_model_error(err_str):
-                                    with exhausted_lock:
-                                        exhausted_models.add(model_name)
-                                    break
-                                if attempt == 0:
-                                    time.sleep(2)
-                                    continue
-                                raise e
+                        try:
+                            m = genai.GenerativeModel(model_name)
+                            resp = m.generate_content(
+                                prompt,
+                                generation_config={"max_output_tokens": 4096},
+                                request_options={"timeout": timeout_sec}
+                            )
+                            return resp.text, model_name
+                        except Exception as e:
+                            err_str = str(e)
+                            last_err = err_str
+                            if is_skip_model_error(err_str):
+                                with exhausted_lock:
+                                    exhausted_models.add(model_name)
+                                continue
+                            raise e
 
                     raise Exception(f"همه مدل‌ها قفل/خطا دادند. آخرین خطا: {last_err}")
 
@@ -483,7 +504,7 @@ else:
                         elif mode == "Teacher Mode":
                             sys_prompt = TEACHER_MODE_SYSTEM_PROMPT_BASE.format(q_count=teacher_q)
                         else:
-                            sys_prompt = "You are a world-class philosophy tutor. Respond ENTIRELY in Persian."
+                            sys_prompt = "You are a world-class philosophy tutor. Respond ENTIRELY in Persian. Keep it concise."
 
                         if past_memory:
                             sys_prompt += f"\n\n[حافظه سیستم - به این موارد توجه کن]:\n{past_memory}"
@@ -514,7 +535,7 @@ else:
                         used_models.add(used_model)
                     progress_bar.progress(1.0)
                 else:
-                    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
                         futures = {executor.submit(process_chunk, task): task for task in tasks}
                         for future in concurrent.futures.as_completed(futures):
                             i, text_out, used_model, err = future.result()
@@ -531,15 +552,15 @@ else:
                 progress_bar.empty()
 
                 if used_models:
-                    st.info(f"🤖 مدل(های) استفاده‌شده: {', '.join(used_models)}")
+                    dark_box(f"🤖 مدل(های) استفاده‌شده: <strong>{', '.join(used_models)}</strong>")
 
                 if errors:
-                    st.error("\n".join(errors))
+                    dark_box("❌ " + "<br>".join(errors), border_color="#F44336")
 
                 combined_response_text = "\n".join([r for r in results if r])
 
                 if not combined_response_text.strip():
-                    st.error("پاسخی از هوش مصنوعی دریافت نشد.")
+                    dark_box("❌ پاسخی از هوش مصنوعی دریافت نشد.", border_color="#F44336")
                 else:
                     response_text = (
                         combined_response_text
@@ -555,48 +576,48 @@ else:
                         .replace('\\', '')
                     )
 
-                    st.success("✅ تحلیل با موفقیت انجام شد!")
+                    dark_box("✅ تحلیل با موفقیت انجام شد!", border_color="#4CAF50")
+                    st.markdown("<h4 style='color:#c6a87c; text-align:right; margin-top:10px;'>🦉 مشاهده تحلیل و جزوه</h4>", unsafe_allow_html=True)
 
-                    with st.expander("🦉 مشاهده تحلیل و جزوه (کلیک کنید)", expanded=True):
-                        if mode == "Study Mode":
-                            clean_text = re.sub(r'```html\n?', '', response_text)
-                            clean_text = re.sub(r'```\n?', '', clean_text)
-                            
-                            full_dark_html = f"""
-                            <!DOCTYPE html>
-                            <html lang="fa" dir="rtl">
-                            <head>
-                                <meta charset="UTF-8">
-                                <style>
-                                    body {{ background-color: #121212; color: #ffffff !important; font-family: Tahoma, sans-serif; padding: 20px; line-height: 1.8; }}
-                                    p, span, li, div {{ color: #ffffff !important; }}
-                                    h1, h2, h3 {{ color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 5px; }}
-                                    strong {{ color: #ffd700 !important; }}
-                                    details {{ margin-bottom: 15px; background: #1a1a1a; padding: 10px; border-radius: 8px; }}
-                                    summary {{ color: gold; cursor: pointer; font-weight: bold; }}
-                                </style>
-                            </head>
-                            <body>
-                                {clean_text}
-                            </body>
-                            </html>
-                            """
-                            components.html(full_dark_html, height=600, scrolling=True)
-                            st.download_button("📥 دانلود فایل (HTML)", data=full_dark_html, file_name="study_guide.html", mime="text/html")
-                            save_to_history("Study Mode", full_dark_html)
+                    if mode == "Study Mode":
+                        clean_text = re.sub(r'```html\n?', '', response_text)
+                        clean_text = re.sub(r'```\n?', '', clean_text)
 
-                        else:
-                            clean_response = re.sub(r'```markdown\n?', '', response_text)
-                            clean_response = re.sub(r'```\n?', '', clean_response)
-                            dark_html = md_to_dark_html(clean_response)
-                            components.html(dark_html, height=600, scrolling=True)
-                            st.download_button("📥 دانلود فایل (Markdown)", data=clean_response, file_name="output.md", mime="text/markdown")
-                            st.download_button("📥 دانلود فایل (HTML)", data=dark_html, file_name="output.html", mime="text/html")
-                            save_to_history(mode, clean_response)
+                        full_dark_html = f"""
+                        <!DOCTYPE html>
+                        <html lang="fa" dir="rtl">
+                        <head>
+                            <meta charset="UTF-8">
+                            <style>
+                                body {{ background-color: #121212; color: #ffffff !important; font-family: Tahoma, sans-serif; padding: 20px; line-height: 1.8; }}
+                                p, span, li, div {{ color: #ffffff !important; }}
+                                h1, h2, h3 {{ color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 5px; }}
+                                strong {{ color: #ffd700 !important; }}
+                                details {{ margin-bottom: 15px; background: #1a1a1a; padding: 10px; border-radius: 8px; }}
+                                summary {{ color: gold; cursor: pointer; font-weight: bold; }}
+                            </style>
+                        </head>
+                        <body>
+                            {clean_text}
+                        </body>
+                        </html>
+                        """
+                        components.html(full_dark_html, height=650, scrolling=True)
+                        st.download_button("📥 دانلود فایل (HTML)", data=full_dark_html, file_name="study_guide.html", mime="text/html")
+                        save_to_history("Study Mode", full_dark_html)
+
+                    else:
+                        clean_response = re.sub(r'```markdown\n?', '', response_text)
+                        clean_response = re.sub(r'```\n?', '', clean_response)
+                        dark_html = md_to_dark_html(clean_response)
+                        components.html(dark_html, height=650, scrolling=True)
+                        st.download_button("📥 دانلود فایل (Markdown)", data=clean_response, file_name="output.md", mime="text/markdown")
+                        st.download_button("📥 دانلود فایل (HTML)", data=dark_html, file_name="output.html", mime="text/html")
+                        save_to_history(mode, clean_response)
 
                     with st.spinner("در حال به‌روزرسانی حافظه..."):
                         try:
-                            mem_prompt = f"خلاصه‌ای در حد ۲ خط از تحلیل زیر بنویس تا در حافظه سیستم ذخیره شود:\n{combined_response_text[:3000]}"
+                            mem_prompt = f"خلاصه‌ای در حد ۲ خط از تحلیل زیر بنویس:\n{combined_response_text[:3000]}"
                             mem_text, _ = generate_with_fallback(mem_prompt)
                             save_memory(mem_text.strip())
                         except:
