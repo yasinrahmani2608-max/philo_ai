@@ -13,29 +13,17 @@ from pypdf import PdfReader
 from supabase import create_client
 
 # ------------------------------------------
-# HELPER: CUSTOM DARK BOXES (NO WHITE-ON-WHITE)
+# HELPER: CUSTOM DARK BOXES
 # ------------------------------------------
 def dark_box(text, border_color="#c6a87c", bg="#1a1a1a", text_color="#ffffff"):
-    st.markdown(
-        f"""
-        <div style="
-            background-color: {bg} !important;
-            color: {text_color} !important;
-            border: 1px solid {border_color} !important;
-            border-radius: 10px;
-            padding: 12px 15px;
-            margin: 8px 0;
-            direction: rtl;
-            text-align: right;
-            font-family: Tahoma, sans-serif;
-            font-size: 15px;
-            line-height: 1.7;
-        ">
-            {text}
-        </div>
-        """,
-        unsafe_allow_html=True
+    html = (
+        f'<div style="background-color:{bg}; color:{text_color}; '
+        f'border:1px solid {border_color}; border-radius:10px; '
+        f'padding:12px 15px; margin:8px 0; direction:rtl; text-align:right; '
+        f'font-family:Tahoma,sans-serif; font-size:15px; line-height:1.7;">'
+        f'{text}</div>'
     )
+    st.markdown(html, unsafe_allow_html=True)
 
 # ------------------------------------------
 # SUPABASE DATABASE SETUP
@@ -118,9 +106,9 @@ def get_memory_context():
     return ""
 
 # ------------------------------------------
-# CHUNKING FUNCTION (11000 chars -> ~3 chunks for 20 pages)
+# CHUNKING FUNCTION WITH OVERLAP
 # ------------------------------------------
-def chunk_text(text, max_chars=11000):
+def chunk_text(text, max_chars=11000, overlap_chars=400):
     paragraphs = [p.strip() for p in text.split('\n') if p.strip()]
     chunks = []
     current = ""
@@ -131,60 +119,95 @@ def chunk_text(text, max_chars=11000):
             if current:
                 chunks.append(current)
             if len(p) > max_chars:
-                for j in range(0, len(p), max_chars):
-                    part = p[j:j+max_chars].strip()
+                for j in range(0, len(p), max_chars - overlap_chars):
+                    part = p[j:j + max_chars].strip()
                     if part:
                         chunks.append(part)
                 current = ""
             else:
-                current = p
+                tail = current[-overlap_chars:] if len(current) > overlap_chars else ""
+                current = (tail + "\n" + p).strip() if tail else p
     if current:
         chunks.append(current)
     return chunks
 
 # ------------------------------------------
-# HELPER: MARKDOWN TO DARK HTML
+# HELPER: DARK HTML WRAPPER FOR OUTPUTS
 # ------------------------------------------
-def md_to_dark_html(md_text):
-    html_body = markdown.markdown(md_text, extensions=['extra', 'nl2br', 'sane_lists'])
+def wrap_dark_html(body_content, title="Philo-AI"):
     return f"""
     <!DOCTYPE html>
     <html lang="fa" dir="rtl">
     <head>
         <meta charset="UTF-8">
+        <title>{title}</title>
         <style>
             body {{
                 background-color: #0a0b10;
                 color: #ffffff !important;
                 font-family: Tahoma, sans-serif;
-                padding: 20px;
+                padding: 22px;
                 line-height: 1.9;
                 direction: rtl;
                 text-align: right;
+                margin: 0;
             }}
-            p, span, li, td, th, blockquote {{ color: #ffffff !important; }}
-            h1, h2, h3, h4 {{ color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 6px; margin-top: 20px; }}
+            p, span, li, td, th, blockquote, div {{ color: #ffffff !important; }}
+            h1, h2, h3, h4 {{
+                color: #c6a87c !important;
+                border-bottom: 1px solid #333;
+                padding-bottom: 6px;
+                margin-top: 22px;
+            }}
             strong, b {{ color: #ffd700 !important; }}
             ul, ol {{ padding-right: 25px; }}
             li {{ margin-bottom: 8px; }}
-            code {{ background-color: #1a1a1a; color: #ffd700; padding: 2px 6px; border-radius: 4px; }}
+            details {{
+                margin-bottom: 15px;
+                background: #1a1a1a;
+                padding: 12px;
+                border-radius: 8px;
+                border: 1px solid #333;
+            }}
+            summary {{ color: gold; cursor: pointer; font-weight: bold; }}
+            code {{
+                background-color: #1a1a1a;
+                color: #ffd700;
+                padding: 2px 6px;
+                border-radius: 4px;
+            }}
+            .q-card {{
+                background: #121212;
+                border: 1px solid #333;
+                border-radius: 10px;
+                padding: 14px;
+                margin-bottom: 14px;
+            }}
         </style>
     </head>
     <body>
-        {html_body}
+        <h1 style="text-align:center; color:#c6a87c;">🏛️ {title}</h1>
+        {body_content}
     </body>
     </html>
     """
 
+def md_to_dark_html(md_text, title="Philo-AI"):
+    html_body = markdown.markdown(md_text, extensions=['extra', 'nl2br', 'sane_lists'])
+    return wrap_dark_html(html_body, title=title)
+
 # ------------------------------------------
-# PROMPTS
+# PROMPTS (STRONGER & MORE DETAILED)
 # ------------------------------------------
 STUDY_MODE_SYSTEM_PROMPT = (
-    "You are a brilliant, no-nonsense Iranian Konkur tutor. Your job is to take "
-    "heavy textbook text and simplify it into fluent, easy-to-understand Persian for a high school student. "
-    "Break down complex concepts into bullet points. Highlight key definitions and likely exam questions. "
-    "CRITICAL: You must also extract 3 'Konkur Traps' (تله‌های تستی) and explain why students fall for them. "
-    "Provide one mnemonic (شگرد حفظی) for the most difficult concept. Do not use academic jargon. Keep explanations concise so output is fast.\n\n"
+    "You are a brilliant, no-nonsense Iranian Konkur tutor. Simplify the textbook text into fluent Persian for a high school student. "
+    "CRITICAL: This text may be part {part_index} of {part_total}. Analyze ONLY this part without repeating previous parts. "
+    "Structure the output in valid HTML with these exact sections:\n"
+    "<h3>۱. خلاصه مفهومی و ساده‌شده</h3>\n"
+    "<h3>۲. تعاریف کلیدی و نکات امتحانی/کنکوری</h3>\n"
+    "<h3>۳. سه تله تستی مهم (Konkur Traps)</h3>\n"
+    "<h3>۴. شگرد حفظی (Mnemonic)</h3>\n"
+    "<h3>۵. آزمونک سریع (Quick Quiz)</h3> (Generate exactly {quiz_count} multiple-choice questions with 4 options each)\n\n"
     "CRITICAL MATH RULES:\n"
     "1. DO NOT USE LATEX. NEVER use the backslash character '\\'. Do not write \\frac, \\sin, or \\theta.\n"
     "2. Write fractions as (numerator / denominator). Example: (V_0 * sin(x) / g).\n"
@@ -203,14 +226,11 @@ STUDY_MODE_SYSTEM_PROMPT = (
     "Inside a details element, show the correct option in green and the wrong options in red: "
     '<details><summary style="cursor: pointer; color: gold;">مشاهده پاسخ صحیح</summary>'
     "<p>پاسخ صحیح: <span style=\"color: #4CAF50; font-weight: bold;\">(متن گزینه درست)</span></p>"
-    "<p>گزینه‌های نادرست: <span style=\"color: #F44336;\">گزینه‌های غلط</span></p></details>. "
-    "\n\n"
-    "At the very end of the study guide, add a section titled exactly "
-    "'<h3>۵. آزمونک سریع (Quick Quiz)</h3>'. Generate exactly 3 multiple-choice questions based on the text. "
+    "<p>گزینه‌های نادرست: <span style=\"color: #F44336;\">گزینه‌های غلط</span></p></details>.\n"
     "CRITICAL: Do NOT wrap your HTML output in Markdown code blocks (no ```html). Just output the raw HTML tags directly."
 )
 
-QUIZ_MODE_SYSTEM_PROMPT = r"""You are a strict Iranian teacher. Based only on the provided text, create exactly 5 multiple-choice questions with 4 options each. Write all question text and options in fluent Persian.
+QUIZ_MODE_SYSTEM_PROMPT = r"""You are a strict Iranian teacher. Based only on the provided text (part {part_index} of {part_total}), create exactly {quiz_count} multiple-choice questions with 4 options each. Write all question text and options in fluent Persian.
 
 Return ONLY a complete, valid, self-contained HTML snippet. Do not wrap it in Markdown or ```html code fences. Wrap the entire generated output—including the style element, all question and general text, buttons, and script—inside exactly one outer div with this exact inline style: <div style="color: #ffffff; font-family: Tahoma, sans-serif; direction: rtl; text-align: right;"> ... </div>. Do not leave any text outside this wrapper. Include a <style> element, the questions and buttons, then a <script> element at the very end inside the wrapper.
 
@@ -236,13 +256,24 @@ function checkAnswer(btn, isCorrect, groupId) {
 }
 Output no JavaScript other than the exact function above and no HTML outside the self-contained quiz snippet."""
 
-TEACHER_MODE_SYSTEM_PROMPT_BASE = (
-    "You are an expert Iranian exam designer and teacher. Based on the provided textbook text, "
+TEACHER_MODE_SYSTEM_PROMPT = (
+    "You are an expert Iranian exam designer and teacher. Based on the provided textbook text (part {part_index} of {part_total}), "
     "generate exactly {q_count} high-quality, conceptual multiple-choice questions (4 options each). "
     "The questions must be deep and analytical, not just rote memorization. "
     "Include common student misconceptions as wrong options (distractors). "
-    "At the very end, provide a concise Answer Key (پاسخنامه تشریحی) explaining why the correct answer is right and why distractors are wrong. "
-    "Write the entire output in standard Markdown format. NEVER use Markdown tables. Keep explanations concise."
+    "At the very end, provide a detailed Answer Key (پاسخنامه تشریحی) explaining why the correct answer is right and why the distractors are wrong. "
+    "Write the output in standard Markdown format. NEVER use Markdown tables. Keep it clear and structured."
+)
+
+PHILOSOPHY_MODE_SYSTEM_PROMPT = (
+    "You are a world-class philosophy tutor. Respond ENTIRELY in Persian. "
+    "Based on the provided text (part {part_index} of {part_total}), write a deep, structured philosophical analysis in standard Markdown with these sections:\n"
+    "## ۱. تز اصلی و مسئله محوری\n"
+    "## ۲. مفاهیم و اصطلاحات کلیدی\n"
+    "## ۳. استدلال‌ها، نقدها و تناقض‌های درونی\n"
+    "## ۴. نسبت با فیلسوفان دیگر (هگل، کانت، نیچه، دلوز، فوکو در صورت ربط)\n"
+    "## ۵. سه پرسش تأملی برای تعمیق\n"
+    "Keep it dense, sharp, and non-generic."
 )
 
 # ------------------------------------------
@@ -340,7 +371,7 @@ st.markdown("""
 # UI
 # ------------------------------------------
 st.title("🏛️ فیلسوف‌یار (Philo-AI)")
-st.markdown("<h4 style='color: #8a8d96; font-weight: 300; text-align: center;'>دستیار هوشمند تحلیل متون | نسخه پریمیوم</h4>", unsafe_allow_html=True)
+st.markdown("<h4 style='color: #8a8d96; font-weight: 300; text-align: center;'>دستیار هوشمند تحلیل متون | نسخه پریمیوم حرفه‌ای</h4>", unsafe_allow_html=True)
 
 if supabase_error:
     dark_box(f"⚠️ خطای Supabase: {supabase_error}", border_color="#F44336")
@@ -379,7 +410,6 @@ if not api_key:
 else:
     genai.configure(api_key=api_key)
 
-    # مدل سریع‌تر اول صف؛ مدل ۳.۸ آخر صف با تایم‌اوت کوتاه تا معطل نکنه
     MODEL_CHAIN = [
         ("gemini-3.5-flash-lite", 45),
         ("gemini-2.0-flash", 45),
@@ -413,6 +443,10 @@ else:
         if mode == "Study Mode":
             study_output_type = st.radio("نوع خروجی (Output Type):", ("جزوه درسی (Study Guide)", "آزمون تستی (Quiz)"))
 
+        total_q_select = 20
+        if mode == "Teacher Mode":
+            total_q_select = st.selectbox("تعداد کل سؤالات:", (10, 20, 30), index=1)
+
         uploaded_pdf = st.file_uploader("یا فایل PDF را آپلود کنید (حداکثر ۲۰۰ صفحه)", type="pdf")
         analyze_btn = st.button("پردازش و تحلیل پریمیوم 🚀")
 
@@ -427,13 +461,12 @@ else:
                 db_mode, db_content = db_item
                 dark_box(f"📜 در حال نمایش تاریخچه: <strong>{db_mode}</strong>")
 
-                if db_mode == "Study Mode":
+                if db_content.strip().startswith("<!DOCTYPE") or db_content.strip().startswith("<html") or db_content.strip().startswith("<div"):
                     components.html(db_content, height=800, scrolling=True)
-                    st.download_button("📥 دانلود فایل (HTML)", data=db_content, file_name="history_output.html", mime="text/html")
                 else:
-                    dark_html = md_to_dark_html(db_content)
-                    components.html(dark_html, height=800, scrolling=True)
-                    st.download_button("📥 دانلود فایل (Markdown)", data=db_content, file_name="history_output.md", mime="text/markdown")
+                    components.html(md_to_dark_html(db_content, title=db_mode), height=800, scrolling=True)
+
+                st.download_button("📥 دانلود فایل (HTML)", data=db_content, file_name="history_output.html", mime="text/html")
 
             if st.button("بستن تاریخچه و بازگشت"):
                 del st.session_state.selected_history_id
@@ -453,19 +486,25 @@ else:
             elif source_text:
                 final_text = source_text
 
-            if not final_text.strip() or len(final_text.strip()) < 30:
+            if not final_text.strip() or len(final_text.strip()) < 40:
                 dark_box("⚠️ متن معتبری پیدا نشد. اگر PDF اسکن‌شده (عکس‌دار) است، متن آن قابل استخراج نیست؛ متن را پیست کن.", border_color="#ffd700")
             else:
                 past_memory = get_memory_context()
 
-                chunks = chunk_text(final_text, max_chars=11000)
+                chunks = chunk_text(final_text, max_chars=11000, overlap_chars=400)
                 total_chunks = len(chunks)
-                dark_box(f"📄 طول متن: {len(final_text)} کاراکتر | تعداد بخش‌ها: {total_chunks} (پردازش موازی سریع)")
 
                 if mode == "Teacher Mode":
-                    teacher_q = 20 if total_chunks == 1 else max(5, round(20 / total_chunks))
+                    per_chunk_q = max(2, round(total_q_select / total_chunks))
+                elif mode == "Study Mode" and study_output_type == "آزمون تستی (Quiz)":
+                    per_chunk_q = max(2, round(5 / total_chunks))
                 else:
-                    teacher_q = 20
+                    per_chunk_q = 3
+
+                dark_box(
+                    f"📄 طول متن: <strong>{len(final_text)}</strong> کاراکتر | "
+                    f"تعداد بخش‌ها: <strong>{total_chunks}</strong> (پردازش موازی پریمیوم)"
+                )
 
                 exhausted_models = set()
                 exhausted_lock = threading.Lock()
@@ -498,26 +537,46 @@ else:
 
                 def process_chunk(chunk_data):
                     i, chunk = chunk_data
+                    part_index = i + 1
+                    part_total = total_chunks
                     try:
                         if mode == "Study Mode":
-                            sys_prompt = QUIZ_MODE_SYSTEM_PROMPT if study_output_type == "آزمون تستی (Quiz)" else STUDY_MODE_SYSTEM_PROMPT
+                            if study_output_type == "آزمون تستی (Quiz)":
+                                base_prompt = QUIZ_MODE_SYSTEM_PROMPT.format(
+                                    part_index=part_index,
+                                    part_total=part_total,
+                                    quiz_count=per_chunk_q
+                                )
+                            else:
+                                base_prompt = STUDY_MODE_SYSTEM_PROMPT.format(
+                                    part_index=part_index,
+                                    part_total=part_total,
+                                    quiz_count=per_chunk_q
+                                )
                         elif mode == "Teacher Mode":
-                            sys_prompt = TEACHER_MODE_SYSTEM_PROMPT_BASE.format(q_count=teacher_q)
+                            base_prompt = TEACHER_MODE_SYSTEM_PROMPT.format(
+                                part_index=part_index,
+                                part_total=part_total,
+                                q_count=per_chunk_q
+                            )
                         else:
-                            sys_prompt = "You are a world-class philosophy tutor. Respond ENTIRELY in Persian. Keep it concise."
+                            base_prompt = PHILOSOPHY_MODE_SYSTEM_PROMPT.format(
+                                part_index=part_index,
+                                part_total=part_total
+                            )
 
                         if past_memory:
-                            sys_prompt += f"\n\n[حافظه سیستم - به این موارد توجه کن]:\n{past_memory}"
+                            base_prompt += f"\n\n[حافظه سیستم - به این موارد توجه کن]:\n{past_memory}"
 
-                        full_prompt = f"{sys_prompt}\n\nمتن اصلی (بخش {i+1} از {total_chunks}):\n{chunk}"
+                        full_prompt = f"{base_prompt}\n\nمتن بخش {part_index} از {part_total}:\n{chunk}"
                         text_out, used_model = generate_with_fallback(full_prompt)
                         return i, text_out, used_model, None
                     except Exception as e:
-                        return i, None, None, f"خطای بخش {i+1}: {str(e)}"
+                        return i, None, None, f"خطای بخش {part_index}: {str(e)}"
 
                 progress_bar = st.progress(0)
                 status_text = st.empty()
-                status_text.markdown(f"⏳ **در حال پردازش موازی {total_chunks} بخش...**")
+                start_all = time.time()
 
                 results = [None] * total_chunks
                 errors = []
@@ -527,6 +586,7 @@ else:
                 tasks = [(i, chunk) for i, chunk in enumerate(chunks)]
 
                 if total_chunks == 1:
+                    status_text.markdown("⏳ **در حال تحلیل بخش ۱ از ۱...**")
                     i, text_out, used_model, err = process_chunk(tasks[0])
                     if err:
                         errors.append(err)
@@ -535,6 +595,7 @@ else:
                         used_models.add(used_model)
                     progress_bar.progress(1.0)
                 else:
+                    status_text.markdown(f"⏳ **در حال پردازش موازی {total_chunks} بخش...**")
                     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
                         futures = {executor.submit(process_chunk, task): task for task in tasks}
                         for future in concurrent.futures.as_completed(futures):
@@ -545,14 +606,22 @@ else:
                                 results[i] = text_out
                                 used_models.add(used_model)
                             completed += 1
+                            elapsed = int(time.time() - start_all)
                             progress_bar.progress(completed / total_chunks)
-                            status_text.markdown(f"✅ **{completed} از {total_chunks} بخش پردازش شد.**")
+                            status_text.markdown(
+                                f"✅ **{completed} از {total_chunks} بخش تمام شد** | ⏱ {elapsed} ثانیه"
+                            )
 
                 status_text.empty()
                 progress_bar.empty()
 
+                total_elapsed = int(time.time() - start_all)
+
                 if used_models:
-                    dark_box(f"🤖 مدل(های) استفاده‌شده: <strong>{', '.join(used_models)}</strong>")
+                    dark_box(
+                        f"🤖 مدل(های) استفاده‌شده: <strong>{', '.join(used_models)}</strong> | "
+                        f"⏱ زمان کل: <strong>{total_elapsed} ثانیه</strong>"
+                    )
 
                 if errors:
                     dark_box("❌ " + "<br>".join(errors), border_color="#F44336")
@@ -576,44 +645,46 @@ else:
                         .replace('\\', '')
                     )
 
-                    dark_box("✅ تحلیل با موفقیت انجام شد!", border_color="#4CAF50")
+                    dark_box(f"✅ تحلیل با موفقیت انجام شد! (⏱ {total_elapsed} ثانیه)", border_color="#4CAF50")
                     st.markdown("<h4 style='color:#c6a87c; text-align:right; margin-top:10px;'>🦉 مشاهده تحلیل و جزوه</h4>", unsafe_allow_html=True)
 
-                    if mode == "Study Mode":
+                    if mode == "Study Mode" and study_output_type == "جزوه درسی (Study Guide)":
                         clean_text = re.sub(r'```html\n?', '', response_text)
                         clean_text = re.sub(r'```\n?', '', clean_text)
+                        final_html = wrap_dark_html(clean_text, title="جزوه درسی Philo-AI")
+                        components.html(final_html, height=650, scrolling=True)
+                        st.download_button("📥 دانلود جزوه (HTML)", data=final_html, file_name="study_guide.html", mime="text/html")
+                        save_to_history("Study Mode", final_html)
 
-                        full_dark_html = f"""
-                        <!DOCTYPE html>
-                        <html lang="fa" dir="rtl">
-                        <head>
-                            <meta charset="UTF-8">
-                            <style>
-                                body {{ background-color: #121212; color: #ffffff !important; font-family: Tahoma, sans-serif; padding: 20px; line-height: 1.8; }}
-                                p, span, li, div {{ color: #ffffff !important; }}
-                                h1, h2, h3 {{ color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 5px; }}
-                                strong {{ color: #ffd700 !important; }}
-                                details {{ margin-bottom: 15px; background: #1a1a1a; padding: 10px; border-radius: 8px; }}
-                                summary {{ color: gold; cursor: pointer; font-weight: bold; }}
-                            </style>
-                        </head>
-                        <body>
-                            {clean_text}
-                        </body>
-                        </html>
-                        """
-                        components.html(full_dark_html, height=650, scrolling=True)
-                        st.download_button("📥 دانلود فایل (HTML)", data=full_dark_html, file_name="study_guide.html", mime="text/html")
-                        save_to_history("Study Mode", full_dark_html)
+                    elif mode == "Study Mode" and study_output_type == "آزمون تستی (Quiz)":
+                        # هر بخش یک اسنیپت خودکفا داده؛ برای سادگی همه را پشت هم داخل یک صفحه قرار می‌دهیم
+                        quiz_parts = []
+                        for idx, r in enumerate(results):
+                            if r:
+                                c = re.sub(r'```html\n?', '', r)
+                                c = re.sub(r'```\n?', '', c)
+                                quiz_parts.append(c)
+                        final_html = wrap_dark_html("\n<hr>\n".join(quiz_parts), title="آزمون تستی Philo-AI")
+                        components.html(final_html, height=650, scrolling=True)
+                        st.download_button("📥 دانلود آزمون (HTML)", data=final_html, file_name="quiz.html", mime="text/html")
+                        save_to_history("Study Mode (Quiz)", final_html)
 
-                    else:
+                    elif mode == "Teacher Mode":
                         clean_response = re.sub(r'```markdown\n?', '', response_text)
                         clean_response = re.sub(r'```\n?', '', clean_response)
-                        dark_html = md_to_dark_html(clean_response)
-                        components.html(dark_html, height=650, scrolling=True)
-                        st.download_button("📥 دانلود فایل (Markdown)", data=clean_response, file_name="output.md", mime="text/markdown")
-                        st.download_button("📥 دانلود فایل (HTML)", data=dark_html, file_name="output.html", mime="text/html")
-                        save_to_history(mode, clean_response)
+                        final_html = md_to_dark_html(clean_response, title=f"آزمون مفهومی {total_q_select} سؤالی")
+                        components.html(final_html, height=650, scrolling=True)
+                        st.download_button("📥 دانلود آزمون (HTML)", data=final_html, file_name="teacher_exam.html", mime="text/html")
+                        st.download_button("📥 دانلود متن خام (Markdown)", data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
+                        save_to_history("Teacher Mode", final_html)
+
+                    else:  # Philosophy Mode
+                        clean_response = re.sub(r'```markdown\n?', '', response_text)
+                        clean_response = re.sub(r'```\n?', '', clean_response)
+                        final_html = md_to_dark_html(clean_response, title="تحلیل فلسفی Philo-AI")
+                        components.html(final_html, height=650, scrolling=True)
+                        st.download_button("📥 دانلود تحلیل (HTML)", data=final_html, file_name="philosophy_analysis.html", mime="text/html")
+                        save_to_history("Philosophy Mode", final_html)
 
                     with st.spinner("در حال به‌روزرسانی حافظه..."):
                         try:
