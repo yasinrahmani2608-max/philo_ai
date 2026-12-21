@@ -270,7 +270,7 @@ PHILOSOPHY_MODE_SYSTEM_PROMPT = (
 )
 
 # ------------------------------------------
-# PAGE CONFIG & UI STYLING (FIXED SIDEBAR BUTTON)
+# PAGE CONFIG & UI STYLING
 # ------------------------------------------
 st.set_page_config(page_title="Philo-AI | پریمیوم", page_icon="🏛️", layout="wide")
 
@@ -280,7 +280,6 @@ st.markdown("""
         background-color: #0a0b10 !important;
     }
 
-    /* متن‌های پایه - آیکون‌های متریال مستثنی شدند */
     .stApp p, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6 {
         color: #ffffff !important;
         text-align: right !important;
@@ -305,53 +304,71 @@ st.markdown("""
     }
 
     /* =========================================================
-       دکمه طلایی و کاملا واضح منو و تاریخچه (گوشه بالا چپ)
+       دکمه منو: مربع کوچک، تیره با حاشیه طلایی و آیکون ☰
        ========================================================= */
     div[data-testid="stSidebarCollapsedControl"],
     div[data-testid="collapsedControl"],
     button[data-testid="stExpandSidebarButton"],
     [data-testid="stSidebarCollapsedControl"] button {
-        background-color: #ffd700 !important;
-        color: #000000 !important;
-        border: 2px solid #ffffff !important;
+        background-color: #14151b !important;
+        border: 1.5px solid #c6a87c !important;
         border-radius: 10px !important;
-        width: auto !important;
-        height: auto !important;
-        min-width: 150px !important;
+        width: 42px !important;
+        height: 42px !important;
+        min-width: 42px !important;
         min-height: 42px !important;
-        padding: 8px 14px !important;
+        max-width: 42px !important;
+        max-height: 42px !important;
+        padding: 0 !important;
         margin: 8px !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        box-shadow: 0 0 12px rgba(255, 215, 0, 0.8) !important;
+        box-shadow: 0 0 10px rgba(198, 168, 124, 0.35) !important;
         cursor: pointer !important;
+        transition: 0.25s !important;
     }
 
-    /* مخفی کردن آیکون خراب متریال داخل دکمه */
+    div[data-testid="stSidebarCollapsedControl"]:hover,
+    div[data-testid="collapsedControl"]:hover,
+    button[data-testid="stExpandSidebarButton"]:hover,
+    [data-testid="stSidebarCollapsedControl"] button:hover {
+        background-color: #c6a87c !important;
+        border-color: #ffd700 !important;
+        box-shadow: 0 0 14px rgba(255, 215, 0, 0.55) !important;
+    }
+    div[data-testid="stSidebarCollapsedControl"]:hover::after,
+    div[data-testid="collapsedControl"]:hover::after,
+    button[data-testid="stExpandSidebarButton"]:hover::after,
+    [data-testid="stSidebarCollapsedControl"] button:hover::after {
+        color: #000000 !important;
+    }
+
+    /* مخفی کردن آیکون خراب متریال */
     div[data-testid="stSidebarCollapsedControl"] span[data-testid="stIconMaterial"],
     div[data-testid="collapsedControl"] span[data-testid="stIconMaterial"],
     button[data-testid="stExpandSidebarButton"] span[data-testid="stIconMaterial"],
     [data-testid="stSidebarCollapsedControl"] button span[data-testid="stIconMaterial"],
     div[data-testid="stSidebarCollapsedControl"] svg,
     div[data-testid="collapsedControl"] svg,
-    button[data-testid="stExpandSidebarButton"] svg {
+    button[data-testid="stExpandSidebarButton"] svg,
+    [data-testid="stSidebarCollapsedControl"] button svg {
         display: none !important;
     }
 
-    /* متن واضح روی دکمه */
+    /* آیکون سه‌خطی تمیز */
     div[data-testid="stSidebarCollapsedControl"] button::after,
     div[data-testid="collapsedControl"] button::after,
     button[data-testid="stExpandSidebarButton"]::after,
     div[data-testid="stSidebarCollapsedControl"]::after,
     div[data-testid="collapsedControl"]::after {
-        content: "☰ منو و تاریخچه" !important;
-        color: #000000 !important;
+        content: "☰" !important;
+        color: #c6a87c !important;
         font-family: Tahoma, sans-serif !important;
-        font-size: 15px !important;
+        font-size: 22px !important;
+        line-height: 1 !important;
         font-weight: 900 !important;
-        direction: rtl !important;
-        white-space: nowrap !important;
+        display: block !important;
     }
     /* ========================================================= */
 
