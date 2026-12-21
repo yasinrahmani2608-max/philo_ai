@@ -176,13 +176,6 @@ def wrap_dark_html(body_content, title="Philo-AI"):
                 padding: 2px 6px;
                 border-radius: 4px;
             }}
-            .q-card {{
-                background: #121212;
-                border: 1px solid #333;
-                border-radius: 10px;
-                padding: 14px;
-                margin-bottom: 14px;
-            }}
         </style>
     </head>
     <body>
@@ -197,7 +190,7 @@ def md_to_dark_html(md_text, title="Philo-AI"):
     return wrap_dark_html(html_body, title=title)
 
 # ------------------------------------------
-# PROMPTS (STRONGER & MORE DETAILED)
+# PROMPTS
 # ------------------------------------------
 STUDY_MODE_SYSTEM_PROMPT = (
     "You are a brilliant, no-nonsense Iranian Konkur tutor. Simplify the textbook text into fluent Persian for a high school student. "
@@ -277,7 +270,7 @@ PHILOSOPHY_MODE_SYSTEM_PROMPT = (
 )
 
 # ------------------------------------------
-# PAGE CONFIG & UI STYLING
+# PAGE CONFIG & UI STYLING (FIXED SIDEBAR BUTTON)
 # ------------------------------------------
 st.set_page_config(page_title="Philo-AI | پریمیوم", page_icon="🏛️", layout="wide")
 
@@ -286,16 +279,22 @@ st.markdown("""
     .stApp, header[data-testid="stHeader"] {
         background-color: #0a0b10 !important;
     }
+
+    /* متن‌های پایه - آیکون‌های متریال مستثنی شدند */
     .stApp p, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6 {
         color: #ffffff !important;
         text-align: right !important;
         direction: rtl !important;
         font-family: 'Vazirmatn', Tahoma, sans-serif !important;
     }
+    .stApp span:not([data-testid="stIconMaterial"]) {
+        font-family: 'Vazirmatn', Tahoma, sans-serif !important;
+    }
     .stApp h1, .stApp h2, .stApp h3 {
         color: #c6a87c !important;
         border-bottom: 1px solid #333;
     }
+
     .stTextArea textarea, .stTextInput input {
         background-color: #121212 !important;
         color: #ffffff !important;
@@ -304,27 +303,58 @@ st.markdown("""
         border: 1px solid #333 !important;
         border-radius: 8px !important;
     }
-    button[data-testid="stSidebarCollapsedControl"] { font-size: 0 !important; }
-    button[data-testid="stSidebarCollapsedControl"] svg { display: none !important; }
-    button[data-testid="stSidebarCollapsedControl"]::after {
-        content: "☰" !important;
-        font-size: 26px !important;
+
+    /* =========================================================
+       دکمه طلایی و کاملا واضح منو و تاریخچه (گوشه بالا چپ)
+       ========================================================= */
+    div[data-testid="stSidebarCollapsedControl"],
+    div[data-testid="collapsedControl"],
+    button[data-testid="stExpandSidebarButton"],
+    [data-testid="stSidebarCollapsedControl"] button {
+        background-color: #ffd700 !important;
         color: #000000 !important;
-        font-family: sans-serif !important;
-        font-weight: bold !important;
-    }
-    button[data-testid="stSidebarCollapsedControl"] {
-        background-color: #c6a87c !important;
-        border-radius: 8px !important;
-        width: 45px !important;
-        height: 45px !important;
-        display: flex !important;
+        border: 2px solid #ffffff !important;
+        border-radius: 10px !important;
+        width: auto !important;
+        height: auto !important;
+        min-width: 150px !important;
+        min-height: 42px !important;
+        padding: 8px 14px !important;
+        margin: 8px !important;
+        display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        border: none !important;
-        margin: 10px !important;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.3) !important;
+        box-shadow: 0 0 12px rgba(255, 215, 0, 0.8) !important;
+        cursor: pointer !important;
     }
+
+    /* مخفی کردن آیکون خراب متریال داخل دکمه */
+    div[data-testid="stSidebarCollapsedControl"] span[data-testid="stIconMaterial"],
+    div[data-testid="collapsedControl"] span[data-testid="stIconMaterial"],
+    button[data-testid="stExpandSidebarButton"] span[data-testid="stIconMaterial"],
+    [data-testid="stSidebarCollapsedControl"] button span[data-testid="stIconMaterial"],
+    div[data-testid="stSidebarCollapsedControl"] svg,
+    div[data-testid="collapsedControl"] svg,
+    button[data-testid="stExpandSidebarButton"] svg {
+        display: none !important;
+    }
+
+    /* متن واضح روی دکمه */
+    div[data-testid="stSidebarCollapsedControl"] button::after,
+    div[data-testid="collapsedControl"] button::after,
+    button[data-testid="stExpandSidebarButton"]::after,
+    div[data-testid="stSidebarCollapsedControl"]::after,
+    div[data-testid="collapsedControl"]::after {
+        content: "☰ منو و تاریخچه" !important;
+        color: #000000 !important;
+        font-family: Tahoma, sans-serif !important;
+        font-size: 15px !important;
+        font-weight: 900 !important;
+        direction: rtl !important;
+        white-space: nowrap !important;
+    }
+    /* ========================================================= */
+
     [data-testid="stFileUploaderDropzone"] {
         background-color: #121212 !important;
         border: 1px dashed #c6a87c !important;
@@ -342,6 +372,7 @@ st.markdown("""
         border-radius: 6px !important;
     }
     [data-testid="stFileUploaderFile"] * { color: #ffffff !important; }
+
     .stButton>button {
         background-color: #c6a87c !important;
         color: #000 !important;
@@ -352,6 +383,7 @@ st.markdown("""
         width: 100%;
     }
     .stButton>button:hover { background-color: #ffd700 !important; }
+
     .stDownloadButton>button {
         background-color: #1a1a1a !important;
         color: #ffffff !important;
@@ -359,6 +391,7 @@ st.markdown("""
         border-radius: 8px !important;
         width: 100%;
     }
+
     [data-testid="stSidebar"] {
         background-color: #0e0e0e !important;
         border-left: 1px solid #222;
@@ -657,7 +690,6 @@ else:
                         save_to_history("Study Mode", final_html)
 
                     elif mode == "Study Mode" and study_output_type == "آزمون تستی (Quiz)":
-                        # هر بخش یک اسنیپت خودکفا داده؛ برای سادگی همه را پشت هم داخل یک صفحه قرار می‌دهیم
                         quiz_parts = []
                         for idx, r in enumerate(results):
                             if r:
@@ -678,7 +710,7 @@ else:
                         st.download_button("📥 دانلود متن خام (Markdown)", data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
                         save_to_history("Teacher Mode", final_html)
 
-                    else:  # Philosophy Mode
+                    else:
                         clean_response = re.sub(r'```markdown\n?', '', response_text)
                         clean_response = re.sub(r'```\n?', '', clean_response)
                         final_html = md_to_dark_html(clean_response, title="تحلیل فلسفی Philo-AI")
