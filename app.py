@@ -304,15 +304,15 @@ st.markdown("""
     }
 
     /* =========================================================
-       دکمه منو: مربع کوچک، تیره با حاشیه طلایی و آیکون ☰
+       فقط سه خط ☰ بدون مربع و بدون حاشیه و بدون سایه
        ========================================================= */
     div[data-testid="stSidebarCollapsedControl"],
     div[data-testid="collapsedControl"],
     button[data-testid="stExpandSidebarButton"],
     [data-testid="stSidebarCollapsedControl"] button {
-        background-color: #14151b !important;
-        border: 1.5px solid #c6a87c !important;
-        border-radius: 10px !important;
+        background-color: transparent !important;
+        border: none !important;
+        border-radius: 0 !important;
         width: 42px !important;
         height: 42px !important;
         min-width: 42px !important;
@@ -320,28 +320,13 @@ st.markdown("""
         max-width: 42px !important;
         max-height: 42px !important;
         padding: 0 !important;
-        margin: 8px !important;
+        margin: 6px !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        box-shadow: 0 0 10px rgba(198, 168, 124, 0.35) !important;
+        box-shadow: none !important;
         cursor: pointer !important;
-        transition: 0.25s !important;
-    }
-
-    div[data-testid="stSidebarCollapsedControl"]:hover,
-    div[data-testid="collapsedControl"]:hover,
-    button[data-testid="stExpandSidebarButton"]:hover,
-    [data-testid="stSidebarCollapsedControl"] button:hover {
-        background-color: #c6a87c !important;
-        border-color: #ffd700 !important;
-        box-shadow: 0 0 14px rgba(255, 215, 0, 0.55) !important;
-    }
-    div[data-testid="stSidebarCollapsedControl"]:hover::after,
-    div[data-testid="collapsedControl"]:hover::after,
-    button[data-testid="stExpandSidebarButton"]:hover::after,
-    [data-testid="stSidebarCollapsedControl"] button:hover::after {
-        color: #000000 !important;
+        transition: 0.2s !important;
     }
 
     /* مخفی کردن آیکون خراب متریال */
@@ -356,7 +341,7 @@ st.markdown("""
         display: none !important;
     }
 
-    /* آیکون سه‌خطی تمیز */
+    /* سه خط تمیز طلایی */
     div[data-testid="stSidebarCollapsedControl"] button::after,
     div[data-testid="collapsedControl"] button::after,
     button[data-testid="stExpandSidebarButton"]::after,
@@ -365,10 +350,21 @@ st.markdown("""
         content: "☰" !important;
         color: #c6a87c !important;
         font-family: Tahoma, sans-serif !important;
-        font-size: 22px !important;
+        font-size: 28px !important;
         line-height: 1 !important;
         font-weight: 900 !important;
         display: block !important;
+        background: transparent !important;
+    }
+
+    /* هاور فقط رنگ سه‌خط را روشن‌تر می‌کند، بدون مربع */
+    div[data-testid="stSidebarCollapsedControl"]:hover::after,
+    div[data-testid="collapsedControl"]:hover::after,
+    button[data-testid="stExpandSidebarButton"]:hover::after,
+    [data-testid="stSidebarCollapsedControl"] button:hover::after,
+    div[data-testid="stSidebarCollapsedControl"] button:hover::after,
+    div[data-testid="collapsedControl"] button:hover::after {
+        color: #ffd700 !important;
     }
     /* ========================================================= */
 
