@@ -82,6 +82,23 @@ OUT_DISPLAY = {
     }
 }
 
+LEVEL_DISPLAY = {
+    "en": {
+        "auto": "Auto (detect from text)",
+        "highschool": "High School / Konkur",
+        "university": "University / General Academic",
+        "tech": "Technical / Programming",
+        "philosophy": "Philosophy / Humanities",
+    },
+    "fa": {
+        "auto": "خودکار (تشخیص از متن)",
+        "highschool": "دبیرستان / کنکور",
+        "university": "دانشگاه / آکادمیک عمومی",
+        "tech": "فنی / برنامه‌نویسی",
+        "philosophy": "فلسفه / علوم انسانی",
+    }
+}
+
 UI = {
     "en": {
         "subtitle": "Intelligent Study & Exam Engine | Pro Edition",
@@ -91,6 +108,7 @@ UI = {
         "plan_free": "Pro Student Plan",
         "remaining": "Daily goal: 150 XP",
         "mode_label": "Processing Mode",
+        "level_label": "🎓 Academic Level / Context",
         "output_lang_label": "🌐 Output Language",
         "out_auto": "Auto (match input)",
         "out_en": "English",
@@ -100,13 +118,13 @@ UI = {
         "input_title": "### 📜 Input Text & Settings",
         "paste_label": "Paste text:",
         "subject_label": "Subject / Chapter (for progress tracking):",
-        "subject_placeholder": "e.g. Biology 12 - Ch1",
+        "subject_placeholder": "e.g. Molecular Biology - Ch3 / Operating Systems",
         "output_type_label": "Student Output Type:",
         "total_questions_label": "Total questions:",
         "quiz_questions_count_label": "Interactive quiz questions:",
         "difficulty_label": "Exam difficulty:",
         "diff_balanced": "Balanced",
-        "diff_exam": "Konkur / Hard",
+        "diff_exam": "Hard / Exam",
         "diff_conceptual": "Deep Conceptual",
         "teacher_extras_label": "Teacher Pro Add-ons:",
         "t_lesson_plan": "Include 45-min Lesson Plan",
@@ -179,6 +197,7 @@ UI = {
         "plan_free": "پلن دانش‌آموز حرفه‌ای",
         "remaining": "هدف روزانه: ۱۵۰ XP",
         "mode_label": "حالت پردازش",
+        "level_label": "🎓 سطح تحصیلی / زمینه",
         "output_lang_label": "🌐 زبان خروجی",
         "out_auto": "خودکار (مطابق ورودی)",
         "out_en": "English",
@@ -188,13 +207,13 @@ UI = {
         "input_title": "### 📜 ورودی متن و تنظیمات",
         "paste_label": "متن خود را پیست کنید:",
         "subject_label": "درس / مبحث (برای داشبورد پیشرفت):",
-        "subject_placeholder": "مثلاً زیست دوازدهم - فصل ۱",
+        "subject_placeholder": "مثلاً زیست مولکولی - فصل ۳ / سیستم عامل",
         "output_type_label": "نوع خروجی دانش‌آموز:",
         "total_questions_label": "تعداد کل سؤالات:",
         "quiz_questions_count_label": "تعداد سؤال آزمون تعاملی:",
         "difficulty_label": "سطح دشواری آزمون:",
         "diff_balanced": "متعادل",
-        "diff_exam": "کنکوری / دشوار",
+        "diff_exam": "دشوار / امتحانی",
         "diff_conceptual": "مفهومی عمیق",
         "teacher_extras_label": "افزونه‌های معلم تخصصی:",
         "t_lesson_plan": "افزودن طرح درس ۴۵ دقیقه‌ای",
@@ -297,7 +316,7 @@ def dark_box(text, border_color="#c6a87c", bg="#1a1a1a", text_color="#ffffff", l
     st.markdown(html, unsafe_allow_html=True)
 
 # ------------------------------------------
-# BASE CSS
+# BASE CSS (FIXED BUTTON WRAP & NO ELLIPSIS)
 # ------------------------------------------
 BASE_CSS = """
 <style>
@@ -395,7 +414,9 @@ BASE_CSS = """
     }
     [data-testid="stFileUploaderFile"] * { color: #ffffff !important; }
 
-    /* دکمه‌های معمولی: تیره با حاشیه طلایی و متن سفید */
+    /* =========================================================
+       FIX: دکمه‌ها متن طولانی را با ... قطع نکنند و کامل wrap شوند
+       ========================================================= */
     .stButton>button {
         background-color: #14151b !important;
         color: #ffffff !important;
@@ -403,14 +424,33 @@ BASE_CSS = """
         font-weight: bold !important;
         border-radius: 8px !important;
         transition: 0.25s !important;
-        width: 100%;
+        width: 100% !important;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        height: auto !important;
+        min-height: 44px !important;
+        padding: 10px 14px !important;
+        line-height: 1.7 !important;
+    }
+    .stButton>button p,
+    .stButton>button div,
+    .stButton>button span {
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        line-height: 1.7 !important;
     }
     .stButton>button:hover {
         background-color: #c6a87c !important;
         color: #000000 !important;
     }
+    .stButton>button:hover p,
+    .stButton>button:hover div,
+    .stButton>button:hover span {
+        color: #000000 !important;
+    }
 
-    /* دکمه‌های اصلی (primary): طلایی با متن مشکی */
     button[kind="primary"],
     [data-testid="stBaseButton-primary"] {
         background-color: #c6a87c !important;
@@ -419,6 +459,11 @@ BASE_CSS = """
         font-weight: bold !important;
         border-radius: 8px !important;
         width: 100%;
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        height: auto !important;
+        line-height: 1.7 !important;
     }
     button[kind="primary"]:hover,
     [data-testid="stBaseButton-primary"]:hover {
@@ -765,37 +810,102 @@ def md_to_dark_html(md_text, title="Philo-AI", lang="fa"):
     return wrap_dark_html(html_body, title=title, lang=lang)
 
 # ------------------------------------------
-# PROMPT BUILDERS
+# LEVEL / CONTEXT HELPERS
 # ------------------------------------------
-def _headings(out_lang):
-    if out_lang == "fa":
-        return {
-            "summary": "۱. خلاصه مفهومی و ساده‌شده",
-            "defs": "۲. تعاریف کلیدی و نکات امتحانی/کنکوری",
-            "traps": "۳. سه تله تستی مهم (Konkur Traps)",
-            "mnemonic": "۴. شگرد حفظی (Mnemonic)",
-            "quiz": "۵. آزمونک سریع (Quick Quiz)",
-            "option": "گزینه",
-            "show_answer": "مشاهده پاسخ صحیح",
-            "correct_answer": "پاسخ صحیح",
-            "wrong_options": "گزینه‌های نادرست",
-        }
-    return {
-        "summary": "1. Simplified Concept Summary",
-        "defs": "2. Key Definitions & Exam Points",
-        "traps": "3. Three Common Exam Traps",
-        "mnemonic": "4. Memory Trick (Mnemonic)",
-        "quiz": "5. Quick Quiz",
-        "option": "Option",
-        "show_answer": "Show Correct Answer",
-        "correct_answer": "Correct Answer",
-        "wrong_options": "Wrong Options",
-    }
+def resolve_level(level_choice, detected_lang):
+    if level_choice and level_choice != "auto":
+        return level_choice
+    return "highschool" if detected_lang == "fa" else "university"
 
-def build_study_prompt(out_lang, part_index, part_total, quiz_count):
-    h = _headings(out_lang)
+def level_labels(out_lang, level):
+    if out_lang == "fa":
+        if level == "highschool":
+            return {
+                "role": "مدرس کنکور و دبیرستان",
+                "summary": "۱. خلاصه مفهومی و ساده‌شده",
+                "defs": "۲. تعاریف کلیدی و نکات امتحانی/کنکوری",
+                "traps": "۳. سه تله تستی مهم (Konkur Traps)",
+                "mnemonic": "۴. شگرد حفظی (Mnemonic)",
+                "quiz": "۵. آزمونک سریع (Quick Quiz)",
+                "option": "گزینه",
+            }
+        if level == "university":
+            return {
+                "role": "استاد دانشگاه و مدرس آکادمیک",
+                "summary": "۱. خلاصه علمی و ساختارمند",
+                "defs": "۲. مفاهیم، تعاریف و نکات کلیدی امتحانی",
+                "traps": "۳. اشتباهات رایج مفهومی و تله‌های امتحانی",
+                "mnemonic": "۴. جمع‌بندی سریع برای مرور",
+                "quiz": "۵. سؤالات مروری سریع (Quick Quiz)",
+                "option": "گزینه",
+            }
+        if level == "tech":
+            return {
+                "role": "مهندس ارشد و مدرس فنی",
+                "summary": "۱. خلاصه فنی و کاربردی",
+                "defs": "۲. مفاهیم، APIها و نکات کلیدی",
+                "traps": "۳. خطاهای رایج، باگ‌ها و Pitfalls",
+                "mnemonic": "۴. قاعده سرانگشتی (Rule of Thumb)",
+                "quiz": "۵. سؤالات سریع فنی (Quick Quiz)",
+                "option": "گزینه",
+            }
+        return {
+            "role": "مدرس فلسفه و علوم انسانی",
+            "summary": "۱. خلاصه و تز اصلی",
+            "defs": "۲. مفاهیم و اصطلاحات کلیدی",
+            "traps": "۳. سوءبرداشت‌ها و تناقض‌های رایج",
+            "mnemonic": "۴. چارچوب ذهنی برای یادسپاری",
+            "quiz": "۵. پرسش‌های مروری سریع",
+            "option": "گزینه",
+        }
+    else:
+        if level == "highschool":
+            return {
+                "role": "high-school / Konkur tutor",
+                "summary": "1. Simplified Concept Summary",
+                "defs": "2. Key Definitions & Exam Points",
+                "traps": "3. Three Common Exam Traps",
+                "mnemonic": "4. Memory Trick (Mnemonic)",
+                "quiz": "5. Quick Quiz",
+                "option": "Option",
+            }
+        if level == "university":
+            return {
+                "role": "university professor and academic tutor",
+                "summary": "1. Structured Academic Summary",
+                "defs": "2. Key Concepts, Definitions & Exam Points",
+                "traps": "3. Common Misconceptions & Exam Traps",
+                "mnemonic": "4. Quick Review Takeaway",
+                "quiz": "5. Quick Review Quiz",
+                "option": "Option",
+            }
+        if level == "tech":
+            return {
+                "role": "senior engineer and technical mentor",
+                "summary": "1. Technical Summary",
+                "defs": "2. Key Concepts, APIs & Core Rules",
+                "traps": "3. Common Pitfalls & Debugging Traps",
+                "mnemonic": "4. Rule of Thumb",
+                "quiz": "5. Quick Technical Quiz",
+                "option": "Option",
+            }
+        return {
+            "role": "philosophy & humanities professor",
+            "summary": "1. Core Thesis & Summary",
+            "defs": "2. Key Concepts & Terms",
+            "traps": "3. Common Misreadings & Contradictions",
+            "mnemonic": "4. Mental Framework",
+            "quiz": "5. Quick Review Questions",
+            "option": "Option",
+        }
+
+# ------------------------------------------
+# PROMPT BUILDERS (LEVEL-AWARE)
+# ------------------------------------------
+def build_study_prompt(out_lang, part_index, part_total, quiz_count, level):
+    h = level_labels(out_lang, level)
     ln = lang_name(out_lang)
-    role = "Iranian Konkur tutor" if out_lang == "fa" else "academic tutor"
+    role = h["role"]
     opt = h["option"]
     ex_opts = (
         '<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">'
@@ -806,12 +916,12 @@ def build_study_prompt(out_lang, part_index, part_total, quiz_count):
         '</div>.'
     )
     ex_det = (
-        f'<details><summary style="cursor: pointer; color: gold;">{h["show_answer"]}</summary>'
-        f'<p>{h["correct_answer"]}: <span style="color: #4CAF50; font-weight: bold;">(correct option text)</span></p>'
-        f'<p>{h["wrong_options"]}: <span style="color: #F44336;">(wrong options)</span></p></details>.'
+        f'<details><summary style="cursor: pointer; color: gold;">Show Correct Answer</summary>'
+        f'<p>Correct Answer: <span style="color: #4CAF50; font-weight: bold;">(correct option text)</span></p>'
+        f'<p>Wrong Options: <span style="color: #F44336;">(wrong options)</span></p></details>.'
     )
     return (
-        f"You are a brilliant, no-nonsense {role}. Simplify the text into fluent {ln}. "
+        f"You are a brilliant, no-nonsense {role}. Simplify the text into fluent {ln} for the target level. "
         f"CRITICAL: This is part {part_index} of {part_total}. Analyze ONLY this part. Write ALL output in {ln}.\n"
         f"Use HTML with sections: <h3>{h['summary']}</h3>, <h3>{h['defs']}</h3>, <h3>{h['traps']}</h3>, "
         f"<h3>{h['mnemonic']}</h3>, <h3>{h['quiz']}</h3> (exactly {quiz_count} MCQs, 4 options).\n"
@@ -819,9 +929,15 @@ def build_study_prompt(out_lang, part_index, part_total, quiz_count):
         f"Options grid example: {ex_opts} Details example: {ex_det}"
     )
 
-def build_quiz_json_prompt(out_lang, part_index, part_total, quiz_count):
+def build_quiz_json_prompt(out_lang, part_index, part_total, quiz_count, level):
     ln = lang_name(out_lang)
-    return f"""You are a strict exam generator. Based ONLY on the provided text (part {part_index} of {part_total}), create exactly {quiz_count} high-quality multiple-choice questions in fluent {ln}.
+    lvl_desc = {
+        "highschool": "high-school/Konkur conceptual level",
+        "university": "university/college conceptual level",
+        "tech": "technical/engineering practical and conceptual level",
+        "philosophy": "philosophy/humanities analytical level",
+    }.get(level, "academic conceptual level")
+    return f"""You are a strict exam generator. Based ONLY on the provided text (part {part_index} of {part_total}), create exactly {quiz_count} high-quality multiple-choice questions at {lvl_desc} in fluent {ln}.
 Return ONLY a valid JSON object (no markdown fences, no commentary, no HTML) with this exact schema:
 {{
   "questions": [
@@ -844,7 +960,7 @@ def build_flashcards_prompt(out_lang, part_index, part_total):
     return f"""Create 8 high-yield flashcards from part {part_index} of {part_total} in fluent {ln}.
 Output raw HTML only (no ```html fences). Each card as:
 <div class="flash-card"><h4>Q: ...</h4><details><summary>Show Answer</summary><p>A: ...</p></details></div>
-Include key definitions, formulas (no LaTeX, use Unicode θ, π, √, ^), and Konkur traps. Keep answers concise."""
+Include key definitions, formulas (no LaTeX, use Unicode θ, π, √, ^), and common traps. Keep answers concise."""
 
 def build_worked_prompt(out_lang, part_index, part_total):
     ln = lang_name(out_lang)
@@ -861,8 +977,9 @@ def build_plan7_prompt(out_lang, part_index, part_total):
 Use HTML <ul><li> per day (Day 1..Day 7), daily 45-min breakdown: review, active recall, quiz, weak points.
 No tables, no LaTeX, raw HTML only, no ```html fences."""
 
-def build_teacher_prompt(out_lang, part_index, part_total, q_count, difficulty, lesson_plan, rubric, print_header):
+def build_teacher_prompt(out_lang, part_index, part_total, q_count, difficulty, lesson_plan, rubric, print_header, level):
     ln = lang_name(out_lang)
+    role = "university professor and exam designer" if level == "university" else "expert Iranian exam designer"
     extras = []
     if print_header:
         extras.append("Start with an HTML <div class='exam-header'> block containing student name, class, date, duration, and total score fields.")
@@ -871,7 +988,7 @@ def build_teacher_prompt(out_lang, part_index, part_total, q_count, difficulty, 
     if rubric:
         extras.append("At the end add '<h2>Grading Rubric & Time Allocation</h2>' with points per question and difficulty tag.")
     extras_str = " ".join(extras)
-    return f"""You are an expert Iranian exam designer. Based on part {part_index} of {part_total}, generate exactly {q_count} high-level {difficulty} multiple-choice questions (4 options) in fluent {ln}.
+    return f"""You are an {role}. Based on part {part_index} of {part_total}, generate exactly {q_count} high-level {difficulty} multiple-choice questions (4 options) in fluent {ln}.
 Include misconceptions as distractors. End with a detailed Answer Key explaining why correct is right and distractors wrong.
 Format in Markdown (NEVER Markdown tables). {extras_str}"""
 
@@ -907,7 +1024,6 @@ def parse_questions_json(raw_text):
         data = json.loads(candidate)
     except Exception:
         try:
-            # try fixing common trailing commas
             fixed = re.sub(r',\s*([}\]])', r'\1', candidate)
             data = json.loads(fixed)
         except Exception:
@@ -986,6 +1102,14 @@ mode = st.sidebar.radio(
     T("mode_label"),
     ("Study Mode", "Teacher Mode", "Philosophy Mode"),
     format_func=lambda x: MODE_DISPLAY[ui_lang][x]
+)
+
+level_choice = st.sidebar.selectbox(
+    T("level_label"),
+    options=["auto", "highschool", "university", "tech", "philosophy"],
+    format_func=lambda x: LEVEL_DISPLAY[ui_lang][x],
+    index=0,
+    key="level_choice"
 )
 
 out_lang_choice = st.sidebar.selectbox(
@@ -1229,6 +1353,7 @@ else:
             else:
                 detected_lang = detect_text_language(final_text)
                 out_lang = detected_lang if out_lang_choice == "auto" else out_lang_choice
+                resolved_level = resolve_level(level_choice, detected_lang)
                 past_memory = get_memory_context()
                 chunks = chunk_text(final_text, max_chars=11000, overlap_chars=400)
                 total_chunks = len(chunks)
@@ -1284,7 +1409,7 @@ else:
                     try:
                         if mode == "Study Mode":
                             if study_output_type == "quiz":
-                                base_prompt = build_quiz_json_prompt(out_lang, pi, pt, per_chunk_q)
+                                base_prompt = build_quiz_json_prompt(out_lang, pi, pt, per_chunk_q, resolved_level)
                             elif study_output_type == "flashcards":
                                 base_prompt = build_flashcards_prompt(out_lang, pi, pt)
                             elif study_output_type == "worked":
@@ -1292,11 +1417,11 @@ else:
                             elif study_output_type == "plan7":
                                 base_prompt = build_plan7_prompt(out_lang, pi, pt)
                             else:
-                                base_prompt = build_study_prompt(out_lang, pi, pt, per_chunk_q)
+                                base_prompt = build_study_prompt(out_lang, pi, pt, per_chunk_q, resolved_level)
                         elif mode == "Teacher Mode":
                             base_prompt = build_teacher_prompt(
                                 out_lang, pi, pt, per_chunk_q, difficulty,
-                                lesson_plan_on, rubric_on, print_header_on
+                                lesson_plan_on, rubric_on, print_header_on, resolved_level
                             )
                         else:
                             base_prompt = build_philosophy_prompt(out_lang, pi, pt)
@@ -1365,9 +1490,6 @@ else:
                         .replace(r'\Delta', 'Δ').replace('\\', '')
                     )
 
-                    # ------------------------------------------
-                    # INTERACTIVE AUTO-GRADED QUIZ MODE
-                    # ------------------------------------------
                     if is_interactive_quiz:
                         all_questions = []
                         for r in results:
@@ -1402,13 +1524,9 @@ else:
                             }
                             dark_box(T("success_analysis", sec=total_elapsed) + f" (+{xp_award} XP)", border_color="#4CAF50")
 
-                            # Save a downloadable summary of questions
                             summary_html = "<ol>" + "".join([f"<li><strong>{q['question']}</strong><ul>" + "".join([f"<li>{o}</li>" for o in q['options']]) + "</ul></li>" for q in all_questions]) + "</ol>"
                             save_to_history("Study Mode", wrap_dark_html(summary_html, title=T("title_quiz"), lang=out_lang))
 
-                    # ------------------------------------------
-                    # NON-QUIZ MODES
-                    # ------------------------------------------
                     else:
                         xp_award = 50 + min(100, total_chunks * 15)
                         if mode == "Teacher Mode":
@@ -1490,13 +1608,35 @@ else:
                                 pass
 
         # ------------------------------------------
-        # RENDER ACTIVE INTERACTIVE QUIZ (OUTSIDE analyze_btn so it persists)
+        # RENDER ACTIVE INTERACTIVE QUIZ
         # ------------------------------------------
         if "active_quiz" in st.session_state and st.session_state["active_quiz"]:
             quiz = st.session_state["active_quiz"]
             quiz_lang = quiz.get("lang", "fa")
             q_dir = "rtl" if quiz_lang == "fa" else "ltr"
             q_align = "right" if quiz_lang == "fa" else "left"
+
+            # Inject CSS so button labels follow quiz language direction & align
+            st.markdown(
+                f"""<style>
+                div[data-testid="stButton"] button {{
+                    direction: {q_dir} !important;
+                    text-align: {q_align} !important;
+                    justify-content: flex-start !important;
+                }}
+                div[data-testid="stButton"] button p,
+                div[data-testid="stButton"] button div,
+                div[data-testid="stButton"] button span {{
+                    direction: {q_dir} !important;
+                    text-align: {q_align} !important;
+                    white-space: normal !important;
+                    overflow: visible !important;
+                    text-overflow: clip !important;
+                }}
+                </style>""",
+                unsafe_allow_html=True
+            )
+
             questions = quiz["questions"]
             answers = quiz["answers"]
             total_q = len(questions)
@@ -1549,13 +1689,13 @@ else:
                                 style = "background:#181920; border:1px solid #333; color:#bbbbbb;"
                                 badge = ""
                             st.markdown(
-                                f"<div style='{style} border-radius:8px; padding:10px 14px; margin:6px 0; direction:{q_dir}; text-align:{q_align}; font-family:Tahoma; font-size:14px;'>"
+                                f"<div style='{style} border-radius:8px; padding:10px 14px; margin:6px 0; direction:{q_dir}; text-align:{q_align}; font-family:Tahoma; font-size:14px; line-height:1.7; white-space:normal; word-wrap:break-word;'>"
                                 f"{opt_text}{badge}</div>",
                                 unsafe_allow_html=True
                             )
                         if qobj.get("explanation"):
                             st.markdown(
-                                f"<div style='background:#14151b; border:1px dashed #555; border-radius:8px; padding:8px 12px; margin-bottom:12px; direction:{q_dir}; text-align:{q_align}; color:#d0d0d0; font-size:13px;'>"
+                                f"<div style='background:#14151b; border:1px dashed #555; border-radius:8px; padding:8px 12px; margin-bottom:12px; direction:{q_dir}; text-align:{q_align}; color:#d0d0d0; font-size:13px; line-height:1.7; white-space:normal;'>"
                                 f"<strong>{T('quiz_explanation')}:</strong> {qobj['explanation']}</div>",
                                 unsafe_allow_html=True
                             )
@@ -1599,13 +1739,13 @@ else:
                             style = "background:#181920; border:1px solid #333; color:#bbbbbb;"
                             badge = ""
                         st.markdown(
-                            f"<div style='{style} border-radius:8px; padding:10px 14px; margin:6px 0; direction:{q_dir}; text-align:{q_align}; font-family:Tahoma; font-size:14px;'>"
+                            f"<div style='{style} border-radius:8px; padding:10px 14px; margin:6px 0; direction:{q_dir}; text-align:{q_align}; font-family:Tahoma; font-size:14px; line-height:1.7; white-space:normal; word-wrap:break-word;'>"
                             f"{opt_text}{badge}</div>",
                             unsafe_allow_html=True
                         )
                     if qobj.get("explanation"):
                         st.markdown(
-                            f"<div style='background:#14151b; border:1px dashed #555; border-radius:8px; padding:8px 12px; margin-bottom:12px; direction:{q_dir}; text-align:{q_align}; color:#d0d0d0; font-size:13px;'>"
+                            f"<div style='background:#14151b; border:1px dashed #555; border-radius:8px; padding:8px 12px; margin-bottom:12px; direction:{q_dir}; text-align:{q_align}; color:#d0d0d0; font-size:13px; line-height:1.7; white-space:normal;'>"
                             f"<strong>{T('quiz_explanation')}:</strong> {qobj['explanation']}</div>",
                             unsafe_allow_html=True
                         )
