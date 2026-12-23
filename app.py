@@ -68,14 +68,14 @@ MODE_DISPLAY = {
 OUT_DISPLAY = {
     "en": {
         "study_guide": "Study Guide",
-        "quiz": "Interactive Quiz",
+        "quiz": "Interactive Quiz (Auto-Graded)",
         "flashcards": "Flashcards (Leitner)",
         "worked": "Step-by-Step Solved Examples",
         "plan7": "7-Day Study Plan",
     },
     "fa": {
         "study_guide": "جزوه درسی",
-        "quiz": "آزمون تعاملی",
+        "quiz": "آزمون تعاملی (تصحیح خودکار)",
         "flashcards": "فلش‌کارت لایتنر",
         "worked": "حل گام‌به‌گام و مثال",
         "plan7": "برنامه مرور ۷ روزه",
@@ -103,6 +103,7 @@ UI = {
         "subject_placeholder": "e.g. Biology 12 - Ch1",
         "output_type_label": "Student Output Type:",
         "total_questions_label": "Total questions:",
+        "quiz_questions_count_label": "Interactive quiz questions:",
         "difficulty_label": "Exam difficulty:",
         "diff_balanced": "Balanced",
         "diff_exam": "Konkur / Hard",
@@ -139,11 +140,6 @@ UI = {
         "dl_teacher_md": "📥 Download Raw Markdown",
         "dl_phil_html": "📥 Download Analysis (HTML)",
         "memory_spinner": "Updating memory...",
-        "quick_score_title": "🎯 Log Quiz Score & Earn XP",
-        "quick_score_label": "Your score (%) on this quiz:",
-        "log_score_btn": "Save Score & Update Streak",
-        "score_saved": "✅ Score saved! +{xp} XP added. Streak updated.",
-        # Dashboard
         "dash_title": "📊 Progress, Streak & Mastery Dashboard",
         "dash_streak": "🔥 Current Streak",
         "dash_days": "days",
@@ -166,6 +162,14 @@ UI = {
         "badge_3": "⚡ 500 XP",
         "badge_4": "🧪 Quiz Master",
         "badge_5": "🏆 Level 5",
+        "quiz_progress": "Answered {done} of {total} questions",
+        "quiz_score_card": "🎯 Your Score: {pct}% ({correct} of {total} correct)",
+        "quiz_xp_awarded": "+{xp} XP automatically added to your dashboard!",
+        "quiz_new_btn": "🔄 New Quiz",
+        "quiz_explanation": "Explanation",
+        "quiz_correct_icon": "✅ Correct",
+        "quiz_wrong_icon": "❌ Your answer (Wrong)",
+        "quiz_q_prefix": "Question",
     },
     "fa": {
         "subtitle": "موتور هوشمند مطالعه و آزمون | نسخه تخصصی",
@@ -187,6 +191,7 @@ UI = {
         "subject_placeholder": "مثلاً زیست دوازدهم - فصل ۱",
         "output_type_label": "نوع خروجی دانش‌آموز:",
         "total_questions_label": "تعداد کل سؤالات:",
+        "quiz_questions_count_label": "تعداد سؤال آزمون تعاملی:",
         "difficulty_label": "سطح دشواری آزمون:",
         "diff_balanced": "متعادل",
         "diff_exam": "کنکوری / دشوار",
@@ -223,10 +228,6 @@ UI = {
         "dl_teacher_md": "📥 دانلود متن خام (Markdown)",
         "dl_phil_html": "📥 دانلود تحلیل (HTML)",
         "memory_spinner": "به‌روزرسانی حافظه...",
-        "quick_score_title": "🎯 ثبت نمره آزمون و دریافت XP",
-        "quick_score_label": "نمره‌ت تو این آزمون چند درصد بود؟",
-        "log_score_btn": "ثبت نمره و به‌روزرسانی استریک",
-        "score_saved": "✅ نمره ثبت شد! +{xp} XP اضافه شد و استریک آپدیت شد.",
         "dash_title": "📊 داشبورد پیشرفت، استریک و تسلط",
         "dash_streak": "🔥 استریک فعلی",
         "dash_days": "روز",
@@ -249,6 +250,14 @@ UI = {
         "badge_3": "⚡ ۵۰۰ XP",
         "badge_4": "🧪 استاد آزمون",
         "badge_5": "🏆 سطح ۵",
+        "quiz_progress": "به {done} سؤال از {total} سؤال جواب دادی",
+        "quiz_score_card": "🎯 نمره خودکار تو: {pct}٪ ({correct} از {total} درست)",
+        "quiz_xp_awarded": "+{xp} XP به صورت خودکار به داشبورد اضافه شد!",
+        "quiz_new_btn": "🔄 آزمون جدید",
+        "quiz_explanation": "توضیح پاسخ",
+        "quiz_correct_icon": "✅ پاسخ صحیح",
+        "quiz_wrong_icon": "❌ پاسخ تو (غلط)",
+        "quiz_q_prefix": "سؤال",
     }
 }
 
@@ -386,16 +395,35 @@ BASE_CSS = """
     }
     [data-testid="stFileUploaderFile"] * { color: #ffffff !important; }
 
+    /* دکمه‌های معمولی: تیره با حاشیه طلایی و متن سفید */
     .stButton>button {
-        background-color: #c6a87c !important;
-        color: #000 !important;
+        background-color: #14151b !important;
+        color: #ffffff !important;
+        border: 1px solid #c6a87c !important;
         font-weight: bold !important;
         border-radius: 8px !important;
-        border: none !important;
-        transition: 0.3s;
+        transition: 0.25s !important;
         width: 100%;
     }
-    .stButton>button:hover { background-color: #ffd700 !important; }
+    .stButton>button:hover {
+        background-color: #c6a87c !important;
+        color: #000000 !important;
+    }
+
+    /* دکمه‌های اصلی (primary): طلایی با متن مشکی */
+    button[kind="primary"],
+    [data-testid="stBaseButton-primary"] {
+        background-color: #c6a87c !important;
+        color: #000000 !important;
+        border: none !important;
+        font-weight: bold !important;
+        border-radius: 8px !important;
+        width: 100%;
+    }
+    button[kind="primary"]:hover,
+    [data-testid="stBaseButton-primary"]:hover {
+        background-color: #ffd700 !important;
+    }
 
     .stDownloadButton>button {
         background-color: #1a1a1a !important;
@@ -536,7 +564,6 @@ def log_progress_event(event_type, xp, subject="", score=None, details=""):
     }
     if supabase:
         try:
-            # compute streak from last record
             last_rows = supabase.table("user_progress").select("last_active, streak").order("id", desc=True).limit(1).execute().data
             streak = 1
             if last_rows:
@@ -585,7 +612,6 @@ def get_dashboard_data():
                         "is_quiz": int(r.get("quizzes") or 0) > 0,
                         "is_analysis": int(r.get("analyses") or 0) > 0,
                     })
-                # re-derive streak properly from dates
                 dates = sorted(set(e["date"] for e in events if e["date"]), reverse=True)
                 streak = 0
                 if dates:
@@ -608,7 +634,6 @@ def get_dashboard_data():
         except Exception as e:
             st.session_state["db_last_error"] = f"Progress fetch error: {e}"
 
-    # fallback local + history count
     events = list(ensure_local_progress())
     hist = get_history()
     hist_count = len(hist)
@@ -794,17 +819,25 @@ def build_study_prompt(out_lang, part_index, part_total, quiz_count):
         f"Options grid example: {ex_opts} Details example: {ex_det}"
     )
 
-def build_quiz_prompt(out_lang, part_index, part_total, quiz_count):
-    h = _headings(out_lang)
+def build_quiz_json_prompt(out_lang, part_index, part_total, quiz_count):
     ln = lang_name(out_lang)
-    dir_ = "rtl" if out_lang == "fa" else "ltr"
-    align = "right" if out_lang == "fa" else "left"
-    return f"""You are a strict teacher. Based only on provided text (part {part_index} of {part_total}), create exactly {quiz_count} multiple-choice questions with 4 options each in fluent {ln}.
-Return ONLY a complete self-contained HTML snippet wrapped in:
-<div style="color:#ffffff; font-family:Tahoma,sans-serif; direction:{dir_}; text-align:{align};"> ... </div>
-Include <style>button {{ color: white; background-color: transparent; border: 1px solid #ccc; }}</style> and a <script> with checkAnswer(btn, isCorrect, groupId) that disables buttons in that group, colors correct green (#4CAF50), wrong chosen red (#F44336).
-Each question uses buttons with class="q-btn", data-group="q1", data-correct="true/false", and visible text inside <span>{h['option']} 1</span>.
-No other JS, no ```html fences, no text outside wrapper."""
+    return f"""You are a strict exam generator. Based ONLY on the provided text (part {part_index} of {part_total}), create exactly {quiz_count} high-quality multiple-choice questions in fluent {ln}.
+Return ONLY a valid JSON object (no markdown fences, no commentary, no HTML) with this exact schema:
+{{
+  "questions": [
+    {{
+      "question": "Question text in {ln} without numbering",
+      "options": ["Option A text", "Option B text", "Option C text", "Option D text"],
+      "correct": 0,
+      "explanation": "Short explanation in {ln} why the correct option is right and others wrong"
+    }}
+  ]
+}}
+CRITICAL RULES:
+- "options" MUST have exactly 4 clean strings (do NOT prefix with "Option 1:" or "گزینه ۱:").
+- "correct" MUST be an integer 0, 1, 2, or 3 (0-based index of the correct option).
+- Make questions conceptual and non-repetitive.
+- Output ONLY the raw JSON object."""
 
 def build_flashcards_prompt(out_lang, part_index, part_total):
     ln = lang_name(out_lang)
@@ -852,6 +885,86 @@ def build_philosophy_prompt(out_lang, part_index, part_total):
 5. Three Reflective Questions"""
 
 # ------------------------------------------
+# QUIZ JSON PARSER & CLEANER
+# ------------------------------------------
+def clean_option_text(s):
+    s = str(s).strip()
+    s = re.sub(r'^(گزینه|Option|Choice|گزینهٔ)\s*\d+\s*[:：.\-–]\s*', '', s, flags=re.I).strip()
+    return s
+
+def parse_questions_json(raw_text):
+    if not raw_text:
+        return []
+    txt = re.sub(r'```json\s*', '', raw_text, flags=re.I)
+    txt = re.sub(r'```', '', txt).strip()
+    start = txt.find('{')
+    end = txt.rfind('}')
+    if start == -1 or end == -1 or end <= start:
+        return []
+    candidate = txt[start:end+1]
+    data = None
+    try:
+        data = json.loads(candidate)
+    except Exception:
+        try:
+            # try fixing common trailing commas
+            fixed = re.sub(r',\s*([}\]])', r'\1', candidate)
+            data = json.loads(fixed)
+        except Exception:
+            return []
+    qlist = data.get("questions", []) if isinstance(data, dict) else []
+    cleaned = []
+    for item in qlist:
+        if not isinstance(item, dict):
+            continue
+        q_text = str(item.get("question", "")).strip()
+        opts = item.get("options", [])
+        if not q_text or not isinstance(opts, list) or len(opts) != 4:
+            continue
+        opts_clean = [clean_option_text(o) for o in opts]
+        if any(not o for o in opts_clean):
+            continue
+        corr = item.get("correct", 0)
+        try:
+            if isinstance(corr, str):
+                c_low = corr.strip().lower()
+                if c_low in ("a", "1", "option 1", "گزینه 1", "گزینه ۱"):
+                    corr_idx = 0
+                elif c_low in ("b", "2", "option 2", "گزینه 2", "گزینه ۲"):
+                    corr_idx = 1
+                elif c_low in ("c", "3", "option 3", "گزینه 3", "گزینه ۳"):
+                    corr_idx = 2
+                elif c_low in ("d", "4", "option 4", "گزینه 4", "گزینه ۴"):
+                    corr_idx = 3
+                else:
+                    corr_idx = int(re.sub(r'[^0-9]', '', c_low) or "0")
+            else:
+                corr_idx = int(corr)
+        except Exception:
+            corr_idx = 0
+        if corr_idx < 0 or corr_idx > 3:
+            corr_idx = 0
+        expl = str(item.get("explanation", "")).strip()
+        cleaned.append({
+            "question": q_text,
+            "options": opts_clean,
+            "correct": corr_idx,
+            "explanation": expl,
+        })
+    return cleaned
+
+def dedupe_questions(qlist):
+    seen = set()
+    out = []
+    for q in qlist:
+        key = re.sub(r'\s+', ' ', q["question"].strip().lower())[:120]
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(q)
+    return out
+
+# ------------------------------------------
 # SIDEBAR & NAVIGATION
 # ------------------------------------------
 st.sidebar.markdown(T("sidebar_account"))
@@ -897,7 +1010,6 @@ else:
         mode_disp = MODE_DISPLAY[ui_lang].get(item_mode, item_mode)
         if st.sidebar.button(f"🔹 {mode_disp} - {item_time}", key=item_id):
             st.session_state.selected_history_id = item_id
-            st.session_state["page_view_force"] = "workbench"
 
 # ------------------------------------------
 # DASHBOARD PAGE
@@ -927,7 +1039,6 @@ if page_view == "dashboard":
     st.markdown(f"#### {T('dash_daily_goal')} ({xp_today}/{daily_goal} XP)")
     st.progress(goal_pct)
 
-    # last 7 days chart in HTML bars
     st.markdown(f"#### {T('dash_last7')}")
     days = [datetime.date.today() - datetime.timedelta(days=i) for i in range(6, -1, -1)]
     day_xp = {}
@@ -950,7 +1061,6 @@ if page_view == "dashboard":
     bars_html += "</div>"
     st.markdown(bars_html, unsafe_allow_html=True)
 
-    # Badges
     st.markdown(f"#### {T('dash_badges')}")
     badges = []
     if total_xp >= 50 or data["analyses"] >= 1:
@@ -967,7 +1077,6 @@ if page_view == "dashboard":
         badges = ["—"]
     dark_box(" &nbsp; ".join([f"<span style='border:1px solid #c6a87c; padding:6px 12px; border-radius:20px; margin:4px; display:inline-block;'>{b}</span>" for b in badges]))
 
-    # Subject mastery
     st.markdown(f"#### {T('dash_subjects')}")
     subj_xp = {}
     for e in data["events"]:
@@ -982,7 +1091,6 @@ if page_view == "dashboard":
             st.markdown(f"<div style='color:#c6a87c; font-weight:bold; direction:{dir_};'>{s} — {xp_val} XP</div>", unsafe_allow_html=True)
             st.progress(pct)
 
-    # Recent activity
     st.markdown(f"#### {T('dash_recent')}")
     events = sorted(data["events"], key=lambda x: x.get("timestamp", x.get("date", "")), reverse=True)[:12]
     if not events:
@@ -1052,10 +1160,14 @@ else:
             )
 
         total_q_select = 20
+        quiz_q_select = 10
         difficulty = "balanced"
         lesson_plan_on = False
         rubric_on = False
         print_header_on = False
+
+        if mode == "Study Mode" and study_output_type == "quiz":
+            quiz_q_select = st.selectbox(T("quiz_questions_count_label"), (5, 10, 15, 20, 30), index=1)
 
         if mode == "Teacher Mode":
             total_q_select = st.selectbox(T("total_questions_label"), (10, 20, 30), index=1)
@@ -1074,7 +1186,7 @@ else:
             print_header_on = st.checkbox(T("t_print_header"), value=True)
 
         uploaded_pdf = st.file_uploader(T("upload_label"), type="pdf")
-        analyze_btn = st.button(T("analyze_btn"))
+        analyze_btn = st.button(T("analyze_btn"), type="primary")
 
     with col2:
         st.markdown(T("output_title"))
@@ -1094,7 +1206,7 @@ else:
                     hist_lang = detect_text_language(db_content)
                     components.html(md_to_dark_html(db_content, title=db_mode_disp, lang=hist_lang), height=800, scrolling=True)
                     st.download_button(T("download_md"), data=db_content, file_name="history_output.md", mime="text/markdown")
-            if st.button(T("close_history")):
+            if st.button(T("close_history"), key="close_hist_btn"):
                 del st.session_state.selected_history_id
                 st.rerun()
 
@@ -1120,11 +1232,14 @@ else:
                 past_memory = get_memory_context()
                 chunks = chunk_text(final_text, max_chars=11000, overlap_chars=400)
                 total_chunks = len(chunks)
+                subj_clean = subject_input.strip() or (mode + " / General")
+
+                is_interactive_quiz = (mode == "Study Mode" and study_output_type == "quiz")
 
                 if mode == "Teacher Mode":
                     per_chunk_q = max(2, round(total_q_select / total_chunks))
-                elif mode == "Study Mode" and study_output_type == "quiz":
-                    per_chunk_q = max(2, round(5 / total_chunks))
+                elif is_interactive_quiz:
+                    per_chunk_q = max(2, round(quiz_q_select / total_chunks))
                 elif mode == "Study Mode" and study_output_type == "study_guide":
                     per_chunk_q = max(1, round(3 / total_chunks))
                 else:
@@ -1169,7 +1284,7 @@ else:
                     try:
                         if mode == "Study Mode":
                             if study_output_type == "quiz":
-                                base_prompt = build_quiz_prompt(out_lang, pi, pt, per_chunk_q)
+                                base_prompt = build_quiz_json_prompt(out_lang, pi, pt, per_chunk_q)
                             elif study_output_type == "flashcards":
                                 base_prompt = build_flashcards_prompt(out_lang, pi, pt)
                             elif study_output_type == "worked":
@@ -1250,112 +1365,251 @@ else:
                         .replace(r'\Delta', 'Δ').replace('\\', '')
                     )
 
-                    # Log XP & Streak
-                    xp_award = 50 + min(100, total_chunks * 15)
-                    if mode == "Teacher Mode":
-                        xp_award += 30
-                    subj_clean = subject_input.strip() or (mode + " / General")
-                    log_progress_event(
-                        event_type="teacher_analysis" if mode == "Teacher Mode" else "analysis",
-                        xp=xp_award,
-                        subject=subj_clean,
-                        details=f"{mode} - {total_chunks} parts - {len(final_text)} chars"
-                    )
-
-                    dark_box(T("success_analysis", sec=total_elapsed) + f" (+{xp_award} XP)", border_color="#4CAF50")
-                    st.markdown(T("view_output_header"))
-
-                    if mode == "Study Mode" and study_output_type == "study_guide":
-                        clean_text = re.sub(r'```html\n?', '', response_text)
-                        clean_text = re.sub(r'```\n?', '', clean_text)
-                        final_html = wrap_dark_html(clean_text, title=T("title_study"), lang=out_lang)
-                        components.html(final_html, height=650, scrolling=True)
-                        st.download_button(T("dl_study_html"), data=final_html, file_name="study_guide.html", mime="text/html")
-                        save_to_history("Study Mode", final_html)
-
-                    elif mode == "Study Mode" and study_output_type == "quiz":
-                        quiz_parts = []
+                    # ------------------------------------------
+                    # INTERACTIVE AUTO-GRADED QUIZ MODE
+                    # ------------------------------------------
+                    if is_interactive_quiz:
+                        all_questions = []
                         for r in results:
                             if r:
-                                c = re.sub(r'```html\n?', '', r)
-                                c = re.sub(r'```\n?', '', c)
-                                quiz_parts.append(c)
-                        final_html = wrap_dark_html("\n<hr>\n".join(quiz_parts), title=T("title_quiz"), lang=out_lang)
-                        components.html(final_html, height=650, scrolling=True)
-                        st.download_button(T("dl_quiz_html"), data=final_html, file_name="quiz.html", mime="text/html")
-                        save_to_history("Study Mode", final_html)
+                                all_questions.extend(parse_questions_json(r))
+                        all_questions = dedupe_questions(all_questions)
 
-                        # Quick score logger
-                        with st.expander(T("quick_score_title"), expanded=True):
-                            score_val = st.slider(T("quick_score_label"), 0, 100, 75, 5)
-                            if st.button(T("log_score_btn"), key="log_quiz_score_btn"):
-                                q_xp = 20 + int(score_val * 1.5)
-                                log_progress_event("quiz_score", q_xp, subject=subj_clean, score=score_val, details=f"Quiz score {score_val}%")
-                                dark_box(T("score_saved", xp=q_xp), border_color="#4CAF50")
+                        if len(all_questions) > quiz_q_select:
+                            all_questions = all_questions[:quiz_q_select]
 
-                    elif mode == "Study Mode" and study_output_type == "flashcards":
-                        clean_text = re.sub(r'```html\n?', '', response_text)
-                        clean_text = re.sub(r'```\n?', '', clean_text)
-                        final_html = wrap_dark_html(clean_text, title=T("title_cards"), lang=out_lang)
-                        components.html(final_html, height=650, scrolling=True)
-                        st.download_button(T("dl_study_html"), data=final_html, file_name="flashcards.html", mime="text/html")
-                        save_to_history("Study Mode", final_html)
-
-                    elif mode == "Study Mode" and study_output_type in ("worked", "plan7"):
-                        clean_text = re.sub(r'```html\n?', '', response_text)
-                        clean_text = re.sub(r'```\n?', '', clean_text)
-                        title = T("title_study") if study_output_type == "worked" else "7-Day Plan"
-                        final_html = wrap_dark_html(clean_text, title=title, lang=out_lang)
-                        components.html(final_html, height=650, scrolling=True)
-                        st.download_button(T("dl_study_html"), data=final_html, file_name=f"{study_output_type}.html", mime="text/html")
-                        save_to_history("Study Mode", final_html)
-
-                    elif mode == "Teacher Mode":
-                        clean_response = re.sub(r'```markdown\n?', '', response_text)
-                        clean_response = re.sub(r'```\n?', '', clean_response)
-                        # If print header HTML requested, prepend raw HTML block
-                        if print_header_on:
-                            hdr_lbl = "نام دانش‌آموز" if out_lang == "fa" else "Student Name"
-                            cls_lbl = "کلاس" if out_lang == "fa" else "Class"
-                            dt_lbl = "تاریخ" if out_lang == "fa" else "Date"
-                            dur_lbl = "مدت آزمون: ۶۰ دقیقه" if out_lang == "fa" else "Duration: 60 min"
-                            score_lbl = "نمره" if out_lang == "fa" else "Score"
-                            header_html = (
-                                f"<div class='exam-header'>"
-                                f"<strong>{hdr_lbl}:</strong> ________________ &nbsp;&nbsp; "
-                                f"<strong>{cls_lbl}:</strong> ________ &nbsp;&nbsp; "
-                                f"<strong>{dt_lbl}:</strong> ________<br>"
-                                f"<strong>{dur_lbl}</strong> &nbsp;|&nbsp; <strong>{score_lbl}:</strong> ____ / {total_q_select}"
-                                f"</div><br>"
-                            )
-                            body_html = header_html + markdown.markdown(clean_response, extensions=['extra', 'nl2br', 'sane_lists'])
-                            final_html = wrap_dark_html(body_html, title=T("title_teacher", n=total_q_select), lang=out_lang)
+                        if not all_questions:
+                            dark_box("❌ نتوانستم سؤالات معتبر از خروجی JSON استخراج کنم. دوباره تلاش کن.", border_color="#F44336")
                         else:
-                            final_html = md_to_dark_html(clean_response, title=T("title_teacher", n=total_q_select), lang=out_lang)
-                        components.html(final_html, height=650, scrolling=True)
-                        st.download_button(T("dl_teacher_html"), data=final_html, file_name="teacher_exam.html", mime="text/html")
-                        st.download_button(T("dl_teacher_md"), data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
-                        save_to_history("Teacher Mode", final_html)
+                            xp_award = 40 + min(80, total_chunks * 15)
+                            log_progress_event(
+                                event_type="analysis",
+                                xp=xp_award,
+                                subject=subj_clean,
+                                details=f"Generated quiz ({len(all_questions)} Qs)"
+                            )
+                            quiz_id = str(uuid.uuid4())[:8]
+                            st.session_state["active_quiz"] = {
+                                "id": quiz_id,
+                                "questions": all_questions,
+                                "answers": {},
+                                "graded": False,
+                                "score": None,
+                                "correct_count": 0,
+                                "subject": subj_clean,
+                                "lang": out_lang,
+                                "xp_awarded": xp_award,
+                            }
+                            dark_box(T("success_analysis", sec=total_elapsed) + f" (+{xp_award} XP)", border_color="#4CAF50")
 
-                        with st.expander(T("quick_score_title"), expanded=True):
-                            score_val = st.slider(T("quick_score_label"), 0, 100, 70, 5, key="teacher_score_slider")
-                            if st.button(T("log_score_btn"), key="log_teacher_score_btn"):
-                                q_xp = 25 + int(score_val * 1.5)
-                                log_progress_event("quiz_score", q_xp, subject=subj_clean, score=score_val, details=f"Teacher exam score {score_val}%")
-                                dark_box(T("score_saved", xp=q_xp), border_color="#4CAF50")
+                            # Save a downloadable summary of questions
+                            summary_html = "<ol>" + "".join([f"<li><strong>{q['question']}</strong><ul>" + "".join([f"<li>{o}</li>" for o in q['options']]) + "</ul></li>" for q in all_questions]) + "</ol>"
+                            save_to_history("Study Mode", wrap_dark_html(summary_html, title=T("title_quiz"), lang=out_lang))
 
+                    # ------------------------------------------
+                    # NON-QUIZ MODES
+                    # ------------------------------------------
                     else:
-                        clean_response = re.sub(r'```markdown\n?', '', response_text)
-                        clean_response = re.sub(r'```\n?', '', clean_response)
-                        final_html = md_to_dark_html(clean_response, title=T("title_phil"), lang=out_lang)
-                        components.html(final_html, height=650, scrolling=True)
-                        st.download_button(T("dl_phil_html"), data=final_html, file_name="philosophy_analysis.html", mime="text/html")
-                        save_to_history("Philosophy Mode", final_html)
+                        xp_award = 50 + min(100, total_chunks * 15)
+                        if mode == "Teacher Mode":
+                            xp_award += 30
+                        log_progress_event(
+                            event_type="teacher_analysis" if mode == "Teacher Mode" else "analysis",
+                            xp=xp_award,
+                            subject=subj_clean,
+                            details=f"{mode} - {total_chunks} parts - {len(final_text)} chars"
+                        )
+                        dark_box(T("success_analysis", sec=total_elapsed) + f" (+{xp_award} XP)", border_color="#4CAF50")
+                        st.markdown(T("view_output_header"))
 
-                    with st.spinner(T("memory_spinner")):
-                        try:
-                            mem_prompt = f"Write a 2-line summary for system memory:\n{combined_response_text[:3000]}"
-                            mem_text, _ = generate_with_fallback(mem_prompt)
-                            save_memory(mem_text.strip())
-                        except Exception:
-                            pass
+                        if mode == "Study Mode" and study_output_type == "study_guide":
+                            clean_text = re.sub(r'```html\n?', '', response_text)
+                            clean_text = re.sub(r'```\n?', '', clean_text)
+                            final_html = wrap_dark_html(clean_text, title=T("title_study"), lang=out_lang)
+                            components.html(final_html, height=650, scrolling=True)
+                            st.download_button(T("dl_study_html"), data=final_html, file_name="study_guide.html", mime="text/html")
+                            save_to_history("Study Mode", final_html)
+
+                        elif mode == "Study Mode" and study_output_type == "flashcards":
+                            clean_text = re.sub(r'```html\n?', '', response_text)
+                            clean_text = re.sub(r'```\n?', '', clean_text)
+                            final_html = wrap_dark_html(clean_text, title=T("title_cards"), lang=out_lang)
+                            components.html(final_html, height=650, scrolling=True)
+                            st.download_button(T("dl_study_html"), data=final_html, file_name="flashcards.html", mime="text/html")
+                            save_to_history("Study Mode", final_html)
+
+                        elif mode == "Study Mode" and study_output_type in ("worked", "plan7"):
+                            clean_text = re.sub(r'```html\n?', '', response_text)
+                            clean_text = re.sub(r'```\n?', '', clean_text)
+                            title = T("title_study") if study_output_type == "worked" else "7-Day Plan"
+                            final_html = wrap_dark_html(clean_text, title=title, lang=out_lang)
+                            components.html(final_html, height=650, scrolling=True)
+                            st.download_button(T("dl_study_html"), data=final_html, file_name=f"{study_output_type}.html", mime="text/html")
+                            save_to_history("Study Mode", final_html)
+
+                        elif mode == "Teacher Mode":
+                            clean_response = re.sub(r'```markdown\n?', '', response_text)
+                            clean_response = re.sub(r'```\n?', '', clean_response)
+                            if print_header_on:
+                                hdr_lbl = "نام دانش‌آموز" if out_lang == "fa" else "Student Name"
+                                cls_lbl = "کلاس" if out_lang == "fa" else "Class"
+                                dt_lbl = "تاریخ" if out_lang == "fa" else "Date"
+                                dur_lbl = "مدت آزمون: ۶۰ دقیقه" if out_lang == "fa" else "Duration: 60 min"
+                                score_lbl = "نمره" if out_lang == "fa" else "Score"
+                                header_html = (
+                                    f"<div class='exam-header'>"
+                                    f"<strong>{hdr_lbl}:</strong> ________________ &nbsp;&nbsp; "
+                                    f"<strong>{cls_lbl}:</strong> ________ &nbsp;&nbsp; "
+                                    f"<strong>{dt_lbl}:</strong> ________<br>"
+                                    f"<strong>{dur_lbl}</strong> &nbsp;|&nbsp; <strong>{score_lbl}:</strong> ____ / {total_q_select}"
+                                    f"</div><br>"
+                                )
+                                body_html = header_html + markdown.markdown(clean_response, extensions=['extra', 'nl2br', 'sane_lists'])
+                                final_html = wrap_dark_html(body_html, title=T("title_teacher", n=total_q_select), lang=out_lang)
+                            else:
+                                final_html = md_to_dark_html(clean_response, title=T("title_teacher", n=total_q_select), lang=out_lang)
+                            components.html(final_html, height=650, scrolling=True)
+                            st.download_button(T("dl_teacher_html"), data=final_html, file_name="teacher_exam.html", mime="text/html")
+                            st.download_button(T("dl_teacher_md"), data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
+                            save_to_history("Teacher Mode", final_html)
+
+                        else:
+                            clean_response = re.sub(r'```markdown\n?', '', response_text)
+                            clean_response = re.sub(r'```\n?', '', clean_response)
+                            final_html = md_to_dark_html(clean_response, title=T("title_phil"), lang=out_lang)
+                            components.html(final_html, height=650, scrolling=True)
+                            st.download_button(T("dl_phil_html"), data=final_html, file_name="philosophy_analysis.html", mime="text/html")
+                            save_to_history("Philosophy Mode", final_html)
+
+                        with st.spinner(T("memory_spinner")):
+                            try:
+                                mem_prompt = f"Write a 2-line summary for system memory:\n{combined_response_text[:3000]}"
+                                mem_text, _ = generate_with_fallback(mem_prompt)
+                                save_memory(mem_text.strip())
+                            except Exception:
+                                pass
+
+        # ------------------------------------------
+        # RENDER ACTIVE INTERACTIVE QUIZ (OUTSIDE analyze_btn so it persists)
+        # ------------------------------------------
+        if "active_quiz" in st.session_state and st.session_state["active_quiz"]:
+            quiz = st.session_state["active_quiz"]
+            quiz_lang = quiz.get("lang", "fa")
+            q_dir = "rtl" if quiz_lang == "fa" else "ltr"
+            q_align = "right" if quiz_lang == "fa" else "left"
+            questions = quiz["questions"]
+            answers = quiz["answers"]
+            total_q = len(questions)
+
+            def submit_quiz_answer(qi, oi):
+                quiz["answers"][qi] = oi
+                if len(quiz["answers"]) == total_q and not quiz["graded"]:
+                    correct_cnt = sum(
+                        1 for idx, qobj in enumerate(questions)
+                        if quiz["answers"].get(idx) == qobj["correct"]
+                    )
+                    pct = round((correct_cnt / total_q) * 100)
+                    xp_q = 30 + int(pct * 1.2)
+                    quiz["graded"] = True
+                    quiz["score"] = pct
+                    quiz["correct_count"] = correct_cnt
+                    quiz["xp_awarded"] = quiz.get("xp_awarded", 0) + xp_q
+                    log_progress_event(
+                        event_type="quiz_score",
+                        xp=xp_q,
+                        subject=quiz.get("subject", "General"),
+                        score=pct,
+                        details=f"Auto-graded interactive quiz: {correct_cnt}/{total_q} ({pct}%)"
+                    )
+
+            if not quiz["graded"]:
+                dark_box(
+                    f"🧪 <strong>{T('title_quiz')}</strong> | "
+                    + T("quiz_progress", done=len(answers), total=total_q),
+                    border_color="#c6a87c"
+                )
+                for qi, qobj in enumerate(questions):
+                    q_num = qi + 1
+                    dark_box(
+                        f"<strong>{T('quiz_q_prefix')} {q_num}:</strong> {qobj['question']}",
+                        bg="#121212",
+                        border_color="#333"
+                    )
+                    if qi in answers:
+                        user_choice = answers[qi]
+                        correct_idx = qobj["correct"]
+                        for oi, opt_text in enumerate(qobj["options"]):
+                            if oi == correct_idx:
+                                style = "background:#1b5e20; border:1px solid #4CAF50; color:#ffffff;"
+                                badge = f" <span style='color:#a5d6a7;'>({T('quiz_correct_icon')})</span>"
+                            elif oi == user_choice and user_choice != correct_idx:
+                                style = "background:#b71c1c; border:1px solid #F44336; color:#ffffff;"
+                                badge = f" <span style='color:#ffcdd2;'>({T('quiz_wrong_icon')})</span>"
+                            else:
+                                style = "background:#181920; border:1px solid #333; color:#bbbbbb;"
+                                badge = ""
+                            st.markdown(
+                                f"<div style='{style} border-radius:8px; padding:10px 14px; margin:6px 0; direction:{q_dir}; text-align:{q_align}; font-family:Tahoma; font-size:14px;'>"
+                                f"{opt_text}{badge}</div>",
+                                unsafe_allow_html=True
+                            )
+                        if qobj.get("explanation"):
+                            st.markdown(
+                                f"<div style='background:#14151b; border:1px dashed #555; border-radius:8px; padding:8px 12px; margin-bottom:12px; direction:{q_dir}; text-align:{q_align}; color:#d0d0d0; font-size:13px;'>"
+                                f"<strong>{T('quiz_explanation')}:</strong> {qobj['explanation']}</div>",
+                                unsafe_allow_html=True
+                            )
+                    else:
+                        for oi, opt_text in enumerate(qobj["options"]):
+                            st.button(
+                                opt_text,
+                                key=f"quiz_{quiz['id']}_{qi}_{oi}",
+                                use_container_width=True,
+                                on_click=submit_quiz_answer,
+                                args=(qi, oi)
+                            )
+            else:
+                pct = quiz["score"]
+                correct_cnt = quiz["correct_count"]
+                xp_added = quiz.get("xp_awarded", 0)
+                border_col = "#4CAF50" if pct >= 50 else "#F44336"
+                dark_box(
+                    T("quiz_score_card", pct=pct, correct=correct_cnt, total=total_q)
+                    + f"<br><span style='color:#ffd700; font-weight:bold;'>{T('quiz_xp_awarded', xp=xp_added)}</span>",
+                    border_color=border_col,
+                    bg="#15161c"
+                )
+                for qi, qobj in enumerate(questions):
+                    q_num = qi + 1
+                    dark_box(
+                        f"<strong>{T('quiz_q_prefix')} {q_num}:</strong> {qobj['question']}",
+                        bg="#121212",
+                        border_color="#333"
+                    )
+                    user_choice = answers.get(qi, -1)
+                    correct_idx = qobj["correct"]
+                    for oi, opt_text in enumerate(qobj["options"]):
+                        if oi == correct_idx:
+                            style = "background:#1b5e20; border:1px solid #4CAF50; color:#ffffff;"
+                            badge = f" <span style='color:#a5d6a7;'>({T('quiz_correct_icon')})</span>"
+                        elif oi == user_choice and user_choice != correct_idx:
+                            style = "background:#b71c1c; border:1px solid #F44336; color:#ffffff;"
+                            badge = f" <span style='color:#ffcdd2;'>({T('quiz_wrong_icon')})</span>"
+                        else:
+                            style = "background:#181920; border:1px solid #333; color:#bbbbbb;"
+                            badge = ""
+                        st.markdown(
+                            f"<div style='{style} border-radius:8px; padding:10px 14px; margin:6px 0; direction:{q_dir}; text-align:{q_align}; font-family:Tahoma; font-size:14px;'>"
+                            f"{opt_text}{badge}</div>",
+                            unsafe_allow_html=True
+                        )
+                    if qobj.get("explanation"):
+                        st.markdown(
+                            f"<div style='background:#14151b; border:1px dashed #555; border-radius:8px; padding:8px 12px; margin-bottom:12px; direction:{q_dir}; text-align:{q_align}; color:#d0d0d0; font-size:13px;'>"
+                            f"<strong>{T('quiz_explanation')}:</strong> {qobj['explanation']}</div>",
+                            unsafe_allow_html=True
+                        )
+
+                if st.button(T("quiz_new_btn"), type="primary", key="new_quiz_btn"):
+                    st.session_state["active_quiz"] = None
+                    st.rerun()
