@@ -188,6 +188,7 @@ UI = {
         "quiz_correct_icon": "✅ Correct",
         "quiz_wrong_icon": "❌ Your answer (Wrong)",
         "quiz_q_prefix": "Question",
+        "topup_info": "🔧 Recovering missing questions to reach exactly {n}...",
     },
     "fa": {
         "subtitle": "موتور هوشمند مطالعه و آزمون | نسخه تخصصی",
@@ -277,6 +278,7 @@ UI = {
         "quiz_correct_icon": "✅ پاسخ صحیح",
         "quiz_wrong_icon": "❌ پاسخ تو (غلط)",
         "quiz_q_prefix": "سؤال",
+        "topup_info": "🔧 در حال تکمیل سؤالات باقی‌مانده تا رسیدن به {n} سؤال...",
     }
 }
 
@@ -290,7 +292,6 @@ def T(key, **kwargs):
             return s
     return s
 
-# Neutral language selector
 ui_override = st.sidebar.selectbox(
     "🌐 Language / زبان",
     options=["auto", "en", "fa"],
@@ -315,14 +316,9 @@ def dark_box(text, border_color="#c6a87c", bg="#1a1a1a", text_color="#ffffff", l
     )
     st.markdown(html, unsafe_allow_html=True)
 
-# ------------------------------------------
-# BASE CSS (FIXED BUTTON WRAP & NO ELLIPSIS)
-# ------------------------------------------
 BASE_CSS = """
 <style>
-    .stApp, header[data-testid="stHeader"] {
-        background-color: #0a0b10 !important;
-    }
+    .stApp, header[data-testid="stHeader"] { background-color: #0a0b10 !important; }
     .stApp p, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6 {
         color: #ffffff !important;
         font-family: 'Vazirmatn', Tahoma, sans-serif !important;
@@ -330,38 +326,20 @@ BASE_CSS = """
     .stApp span:not([data-testid="stIconMaterial"]) {
         font-family: 'Vazirmatn', Tahoma, sans-serif !important;
     }
-    .stApp h1, .stApp h2, .stApp h3 {
-        color: #c6a87c !important;
-        border-bottom: 1px solid #333;
-    }
+    .stApp h1, .stApp h2, .stApp h3 { color: #c6a87c !important; border-bottom: 1px solid #333; }
     .stTextArea textarea, .stTextInput input {
-        background-color: #121212 !important;
-        color: #ffffff !important;
-        border: 1px solid #333 !important;
-        border-radius: 8px !important;
+        background-color: #121212 !important; color: #ffffff !important;
+        border: 1px solid #333 !important; border-radius: 8px !important;
     }
-
     div[data-testid="stSidebarCollapsedControl"],
     div[data-testid="collapsedControl"],
     button[data-testid="stExpandSidebarButton"],
     [data-testid="stSidebarCollapsedControl"] button {
-        background-color: transparent !important;
-        border: none !important;
-        border-radius: 0 !important;
-        width: 42px !important;
-        height: 42px !important;
-        min-width: 42px !important;
-        min-height: 42px !important;
-        max-width: 42px !important;
-        max-height: 42px !important;
-        padding: 0 !important;
-        margin: 6px !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        box-shadow: none !important;
-        cursor: pointer !important;
-        transition: 0.2s !important;
+        background-color: transparent !important; border: none !important; border-radius: 0 !important;
+        width: 42px !important; height: 42px !important; min-width: 42px !important; min-height: 42px !important;
+        max-width: 42px !important; max-height: 42px !important; padding: 0 !important; margin: 6px !important;
+        display: inline-flex !important; align-items: center !important; justify-content: center !important;
+        box-shadow: none !important; cursor: pointer !important; transition: 0.2s !important;
     }
     div[data-testid="stSidebarCollapsedControl"] span[data-testid="stIconMaterial"],
     div[data-testid="collapsedControl"] span[data-testid="stIconMaterial"],
@@ -370,118 +348,57 @@ BASE_CSS = """
     div[data-testid="stSidebarCollapsedControl"] svg,
     div[data-testid="collapsedControl"] svg,
     button[data-testid="stExpandSidebarButton"] svg,
-    [data-testid="stSidebarCollapsedControl"] button svg {
-        display: none !important;
-    }
+    [data-testid="stSidebarCollapsedControl"] button svg { display: none !important; }
     div[data-testid="stSidebarCollapsedControl"] button::after,
     div[data-testid="collapsedControl"] button::after,
     button[data-testid="stExpandSidebarButton"]::after,
     div[data-testid="stSidebarCollapsedControl"]::after,
     div[data-testid="collapsedControl"]::after {
-        content: "☰" !important;
-        color: #c6a87c !important;
-        font-family: Tahoma, sans-serif !important;
-        font-size: 28px !important;
-        line-height: 1 !important;
-        font-weight: 900 !important;
-        display: block !important;
-        background: transparent !important;
+        content: "☰" !important; color: #c6a87c !important; font-family: Tahoma, sans-serif !important;
+        font-size: 28px !important; line-height: 1 !important; font-weight: 900 !important;
+        display: block !important; background: transparent !important;
     }
     div[data-testid="stSidebarCollapsedControl"]:hover::after,
     div[data-testid="collapsedControl"]:hover::after,
     button[data-testid="stExpandSidebarButton"]:hover::after,
     [data-testid="stSidebarCollapsedControl"] button:hover::after,
     div[data-testid="stSidebarCollapsedControl"] button:hover::after,
-    div[data-testid="collapsedControl"] button:hover::after {
-        color: #ffd700 !important;
-    }
-
+    div[data-testid="collapsedControl"] button:hover::after { color: #ffd700 !important; }
     [data-testid="stFileUploaderDropzone"] {
-        background-color: #121212 !important;
-        border: 1px dashed #c6a87c !important;
-        border-radius: 8px;
+        background-color: #121212 !important; border: 1px dashed #c6a87c !important; border-radius: 8px;
     }
     [data-testid="stFileUploaderDropzone"] * { color: #ffffff !important; }
     [data-testid="stFileUploaderDropzone"] button {
-        background-color: #c6a87c !important;
-        color: #000 !important;
-        font-weight: bold !important;
+        background-color: #c6a87c !important; color: #000 !important; font-weight: bold !important;
     }
     [data-testid="stFileUploaderFile"] {
-        background-color: #1a1a1a !important;
-        border: 1px solid #444 !important;
-        border-radius: 6px !important;
+        background-color: #1a1a1a !important; border: 1px solid #444 !important; border-radius: 6px !important;
     }
     [data-testid="stFileUploaderFile"] * { color: #ffffff !important; }
-
-    /* =========================================================
-       FIX: دکمه‌ها متن طولانی را با ... قطع نکنند و کامل wrap شوند
-       ========================================================= */
     .stButton>button {
-        background-color: #14151b !important;
-        color: #ffffff !important;
-        border: 1px solid #c6a87c !important;
-        font-weight: bold !important;
-        border-radius: 8px !important;
-        transition: 0.25s !important;
-        width: 100% !important;
-        white-space: normal !important;
-        overflow: visible !important;
-        text-overflow: clip !important;
-        height: auto !important;
-        min-height: 44px !important;
-        padding: 10px 14px !important;
-        line-height: 1.7 !important;
+        background-color: #14151b !important; color: #ffffff !important;
+        border: 1px solid #c6a87c !important; font-weight: bold !important; border-radius: 8px !important;
+        transition: 0.25s !important; width: 100% !important;
+        white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+        height: auto !important; min-height: 44px !important; padding: 10px 14px !important; line-height: 1.7 !important;
     }
-    .stButton>button p,
-    .stButton>button div,
-    .stButton>button span {
-        white-space: normal !important;
-        overflow: visible !important;
-        text-overflow: clip !important;
-        line-height: 1.7 !important;
+    .stButton>button p, .stButton>button div, .stButton>button span {
+        white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.7 !important;
     }
-    .stButton>button:hover {
-        background-color: #c6a87c !important;
-        color: #000000 !important;
+    .stButton>button:hover { background-color: #c6a87c !important; color: #000000 !important; }
+    .stButton>button:hover p, .stButton>button:hover div, .stButton>button:hover span { color: #000000 !important; }
+    button[kind="primary"], [data-testid="stBaseButton-primary"] {
+        background-color: #c6a87c !important; color: #000000 !important; border: none !important;
+        font-weight: bold !important; border-radius: 8px !important; width: 100%;
+        white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+        height: auto !important; line-height: 1.7 !important;
     }
-    .stButton>button:hover p,
-    .stButton>button:hover div,
-    .stButton>button:hover span {
-        color: #000000 !important;
-    }
-
-    button[kind="primary"],
-    [data-testid="stBaseButton-primary"] {
-        background-color: #c6a87c !important;
-        color: #000000 !important;
-        border: none !important;
-        font-weight: bold !important;
-        border-radius: 8px !important;
-        width: 100%;
-        white-space: normal !important;
-        overflow: visible !important;
-        text-overflow: clip !important;
-        height: auto !important;
-        line-height: 1.7 !important;
-    }
-    button[kind="primary"]:hover,
-    [data-testid="stBaseButton-primary"]:hover {
-        background-color: #ffd700 !important;
-    }
-
+    button[kind="primary"]:hover, [data-testid="stBaseButton-primary"]:hover { background-color: #ffd700 !important; }
     .stDownloadButton>button {
-        background-color: #1a1a1a !important;
-        color: #ffffff !important;
-        border: 1px solid #c6a87c !important;
-        border-radius: 8px !important;
-        width: 100%;
+        background-color: #1a1a1a !important; color: #ffffff !important;
+        border: 1px solid #c6a87c !important; border-radius: 8px !important; width: 100%;
     }
-
-    [data-testid="stSidebar"] {
-        background-color: #0e0e0e !important;
-        border-left: 1px solid #222;
-    }
+    [data-testid="stSidebar"] { background-color: #0e0e0e !important; border-left: 1px solid #222; }
     [data-testid="stSidebar"] * { color: #ffffff !important; }
 </style>
 """
@@ -493,14 +410,8 @@ DIRECTION_TEMPLATE = """
     [data-testid="stSidebar"] p, [data-testid="stSidebar"] label, [data-testid="stSidebar"] h1,
     [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3, [data-testid="stSidebar"] .stMarkdown p,
     [data-testid="stSidebar"] div[data-testid="stCaptionContainer"],
-    .stApp label {
-        direction: __DIR__ !important;
-        text-align: __ALIGN__ !important;
-    }
-    .stTextArea textarea, .stTextInput input {
-        unicode-bidi: plaintext !important;
-        text-align: start !important;
-    }
+    .stApp label { direction: __DIR__ !important; text-align: __ALIGN__ !important; }
+    .stTextArea textarea, .stTextInput input { unicode-bidi: plaintext !important; text-align: start !important; }
 </style>
 """
 
@@ -514,7 +425,6 @@ st.markdown(DIRECTION_TEMPLATE.replace("__DIR__", dir_).replace("__ALIGN__", ali
 # ------------------------------------------
 SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
-
 supabase = None
 supabase_error = ""
 if not SUPABASE_URL or not SUPABASE_KEY:
@@ -531,9 +441,7 @@ def save_to_history(mode, content):
     try:
         item_id = str(uuid.uuid4())[:8]
         now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        supabase.table("history").insert({
-            "id": item_id, "mode": mode, "content": content, "timestamp": now
-        }).execute()
+        supabase.table("history").insert({"id": item_id, "mode": mode, "content": content, "timestamp": now}).execute()
     except Exception as e:
         st.session_state["db_last_error"] = f"History Save Error: {e}"
 
@@ -583,7 +491,7 @@ def get_memory_context():
     return ""
 
 # ------------------------------------------
-# PROGRESS & STREAK ENGINE
+# PROGRESS & STREAK
 # ------------------------------------------
 def today_str():
     return datetime.date.today().strftime("%Y-%m-%d")
@@ -621,17 +529,12 @@ def log_progress_event(event_type, xp, subject="", score=None, details=""):
                 else:
                     streak = 1
             supabase.table("user_progress").insert({
-                "user_id": "main",
-                "date": today,
-                "xp": int(xp),
+                "user_id": "main", "date": today, "xp": int(xp),
                 "analyses": 1 if event_type in ("analysis", "teacher_analysis") else 0,
                 "quizzes": 1 if event_type == "quiz_score" else 0,
                 "score_sum": int(score) if score is not None else 0,
-                "streak": streak,
-                "last_active": today,
-                "subject": entry["subject"],
-                "event_type": event_type,
-                "details": entry["details"],
+                "streak": streak, "last_active": today,
+                "subject": entry["subject"], "event_type": event_type, "details": entry["details"],
             }).execute()
             return True
         except Exception as e:
@@ -647,12 +550,9 @@ def get_dashboard_data():
             if rows:
                 for r in rows:
                     events.append({
-                        "date": r.get("date") or "",
-                        "event_type": r.get("event_type") or "",
-                        "xp": int(r.get("xp") or 0),
-                        "subject": r.get("subject") or "General",
-                        "score": r.get("score_sum"),
-                        "details": r.get("details") or "",
+                        "date": r.get("date") or "", "event_type": r.get("event_type") or "",
+                        "xp": int(r.get("xp") or 0), "subject": r.get("subject") or "General",
+                        "score": r.get("score_sum"), "details": r.get("details") or "",
                         "streak": int(r.get("streak") or 0),
                         "is_quiz": int(r.get("quizzes") or 0) > 0,
                         "is_analysis": int(r.get("analyses") or 0) > 0,
@@ -669,8 +569,7 @@ def get_dashboard_data():
                             streak += 1
                             cur -= datetime.timedelta(days=1)
                 return {
-                    "events": events,
-                    "streak": streak,
+                    "events": events, "streak": streak,
                     "total_xp": sum(e["xp"] for e in events),
                     "analyses": sum(1 for e in events if e["is_analysis"]),
                     "quizzes": sum(1 for e in events if e["is_quiz"]),
@@ -678,7 +577,6 @@ def get_dashboard_data():
                 }
         except Exception as e:
             st.session_state["db_last_error"] = f"Progress fetch error: {e}"
-
     events = list(ensure_local_progress())
     hist = get_history()
     hist_count = len(hist)
@@ -691,8 +589,7 @@ def get_dashboard_data():
             streak += 1
             cur -= datetime.timedelta(days=1)
     return {
-        "events": events,
-        "streak": streak,
+        "events": events, "streak": streak,
         "total_xp": sum(e["xp"] for e in events) + hist_count * 50,
         "analyses": len(events) + hist_count,
         "quizzes": sum(1 for e in events if e["event_type"] == "quiz_score"),
@@ -725,6 +622,20 @@ def chunk_text(text, max_chars=11000, overlap_chars=400):
         chunks.append(current)
     return chunks
 
+def pick_even_chunks(chunks, count):
+    if count >= len(chunks):
+        return chunks
+    if count <= 1:
+        return [chunks[0]]
+    idxs = [round(i * (len(chunks) - 1) / (count - 1)) for i in range(count)]
+    seen = set()
+    out = []
+    for idx in idxs:
+        if idx not in seen:
+            seen.add(idx)
+            out.append(chunks[idx])
+    return out
+
 # ------------------------------------------
 # DARK HTML WRAPPER
 # ------------------------------------------
@@ -735,53 +646,19 @@ WRAP_TEMPLATE = """<!DOCTYPE html>
 <title>__TITLE__</title>
 <style>
     body {
-        background-color: #0a0b10;
-        color: #ffffff !important;
-        font-family: Tahoma, sans-serif;
-        padding: 22px;
-        line-height: 1.9;
-        direction: __DIR__;
-        text-align: __ALIGN__;
-        margin: 0;
+        background-color: #0a0b10; color: #ffffff !important; font-family: Tahoma, sans-serif;
+        padding: 22px; line-height: 1.9; direction: __DIR__; text-align: __ALIGN__; margin: 0;
     }
     p, span, li, td, th, blockquote, div { color: #ffffff !important; }
-    h1, h2, h3, h4 {
-        color: #c6a87c !important;
-        border-bottom: 1px solid #333;
-        padding-bottom: 6px;
-        margin-top: 22px;
-    }
+    h1, h2, h3, h4 { color: #c6a87c !important; border-bottom: 1px solid #333; padding-bottom: 6px; margin-top: 22px; }
     strong, b { color: #ffd700 !important; }
     ul, ol { padding-inline-start: 25px; }
     li { margin-bottom: 8px; }
-    details {
-        margin-bottom: 15px;
-        background: #1a1a1a;
-        padding: 12px;
-        border-radius: 8px;
-        border: 1px solid #333;
-    }
+    details { margin-bottom: 15px; background: #1a1a1a; padding: 12px; border-radius: 8px; border: 1px solid #333; }
     summary { color: gold; cursor: pointer; font-weight: bold; }
-    code {
-        background-color: #1a1a1a;
-        color: #ffd700;
-        padding: 2px 6px;
-        border-radius: 4px;
-    }
-    .exam-header {
-        border: 2px solid #c6a87c;
-        border-radius: 10px;
-        padding: 15px;
-        margin-bottom: 20px;
-        background: #121212;
-    }
-    .flash-card {
-        background: #15161c;
-        border: 1px solid #c6a87c;
-        border-radius: 12px;
-        padding: 16px;
-        margin-bottom: 14px;
-    }
+    code { background-color: #1a1a1a; color: #ffd700; padding: 2px 6px; border-radius: 4px; }
+    .exam-header { border: 2px solid #c6a87c; border-radius: 10px; padding: 15px; margin-bottom: 20px; background: #121212; }
+    .flash-card { background: #15161c; border: 1px solid #c6a87c; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
     @media print {
         body { background: #ffffff !important; color: #000000 !important; }
         p, span, li, h1, h2, h3, strong { color: #000000 !important; }
@@ -799,18 +676,15 @@ def wrap_dark_html(body_content, title, lang="fa"):
     dir_ = "rtl" if lang == "fa" else "ltr"
     align = "right" if lang == "fa" else "left"
     return (WRAP_TEMPLATE
-        .replace("__LANG__", lang)
-        .replace("__DIR__", dir_)
-        .replace("__ALIGN__", align)
-        .replace("__TITLE__", title)
-        .replace("__BODY__", body_content))
+        .replace("__LANG__", lang).replace("__DIR__", dir_).replace("__ALIGN__", align)
+        .replace("__TITLE__", title).replace("__BODY__", body_content))
 
 def md_to_dark_html(md_text, title="Philo-AI", lang="fa"):
     html_body = markdown.markdown(md_text, extensions=['extra', 'nl2br', 'sane_lists'])
     return wrap_dark_html(html_body, title=title, lang=lang)
 
 # ------------------------------------------
-# LEVEL / CONTEXT HELPERS
+# LEVEL / PROMPT HELPERS
 # ------------------------------------------
 def resolve_level(level_choice, detected_lang):
     if level_choice and level_choice != "auto":
@@ -820,88 +694,21 @@ def resolve_level(level_choice, detected_lang):
 def level_labels(out_lang, level):
     if out_lang == "fa":
         if level == "highschool":
-            return {
-                "role": "مدرس کنکور و دبیرستان",
-                "summary": "۱. خلاصه مفهومی و ساده‌شده",
-                "defs": "۲. تعاریف کلیدی و نکات امتحانی/کنکوری",
-                "traps": "۳. سه تله تستی مهم (Konkur Traps)",
-                "mnemonic": "۴. شگرد حفظی (Mnemonic)",
-                "quiz": "۵. آزمونک سریع (Quick Quiz)",
-                "option": "گزینه",
-            }
+            return {"role": "مدرس کنکور و دبیرستان", "summary": "۱. خلاصه مفهومی و ساده‌شده", "defs": "۲. تعاریف کلیدی و نکات امتحانی/کنکوری", "traps": "۳. سه تله تستی مهم (Konkur Traps)", "mnemonic": "۴. شگرد حفظی (Mnemonic)", "quiz": "۵. آزمونک سریع (Quick Quiz)", "option": "گزینه"}
         if level == "university":
-            return {
-                "role": "استاد دانشگاه و مدرس آکادمیک",
-                "summary": "۱. خلاصه علمی و ساختارمند",
-                "defs": "۲. مفاهیم، تعاریف و نکات کلیدی امتحانی",
-                "traps": "۳. اشتباهات رایج مفهومی و تله‌های امتحانی",
-                "mnemonic": "۴. جمع‌بندی سریع برای مرور",
-                "quiz": "۵. سؤالات مروری سریع (Quick Quiz)",
-                "option": "گزینه",
-            }
+            return {"role": "استاد دانشگاه و مدرس آکادمیک", "summary": "۱. خلاصه علمی و ساختارمند", "defs": "۲. مفاهیم، تعاریف و نکات کلیدی امتحانی", "traps": "۳. اشتباهات رایج مفهومی و تله‌های امتحانی", "mnemonic": "۴. جمع‌بندی سریع برای مرور", "quiz": "۵. سؤالات مروری سریع (Quick Quiz)", "option": "گزینه"}
         if level == "tech":
-            return {
-                "role": "مهندس ارشد و مدرس فنی",
-                "summary": "۱. خلاصه فنی و کاربردی",
-                "defs": "۲. مفاهیم، APIها و نکات کلیدی",
-                "traps": "۳. خطاهای رایج، باگ‌ها و Pitfalls",
-                "mnemonic": "۴. قاعده سرانگشتی (Rule of Thumb)",
-                "quiz": "۵. سؤالات سریع فنی (Quick Quiz)",
-                "option": "گزینه",
-            }
-        return {
-            "role": "مدرس فلسفه و علوم انسانی",
-            "summary": "۱. خلاصه و تز اصلی",
-            "defs": "۲. مفاهیم و اصطلاحات کلیدی",
-            "traps": "۳. سوءبرداشت‌ها و تناقض‌های رایج",
-            "mnemonic": "۴. چارچوب ذهنی برای یادسپاری",
-            "quiz": "۵. پرسش‌های مروری سریع",
-            "option": "گزینه",
-        }
+            return {"role": "مهندس ارشد و مدرس فنی", "summary": "۱. خلاصه فنی و کاربردی", "defs": "۲. مفاهیم، APIها و نکات کلیدی", "traps": "۳. خطاهای رایج، باگ‌ها و Pitfalls", "mnemonic": "۴. قاعده سرانگشتی (Rule of Thumb)", "quiz": "۵. سؤالات سریع فنی (Quick Quiz)", "option": "گزینه"}
+        return {"role": "مدرس فلسفه و علوم انسانی", "summary": "۱. خلاصه و تز اصلی", "defs": "۲. مفاهیم و اصطلاحات کلیدی", "traps": "۳. سوءبرداشت‌ها و تناقض‌های رایج", "mnemonic": "۴. چارچوب ذهنی برای یادسپاری", "quiz": "۵. پرسش‌های مروری سریع", "option": "گزینه"}
     else:
         if level == "highschool":
-            return {
-                "role": "high-school / Konkur tutor",
-                "summary": "1. Simplified Concept Summary",
-                "defs": "2. Key Definitions & Exam Points",
-                "traps": "3. Three Common Exam Traps",
-                "mnemonic": "4. Memory Trick (Mnemonic)",
-                "quiz": "5. Quick Quiz",
-                "option": "Option",
-            }
+            return {"role": "high-school / Konkur tutor", "summary": "1. Simplified Concept Summary", "defs": "2. Key Definitions & Exam Points", "traps": "3. Three Common Exam Traps", "mnemonic": "4. Memory Trick (Mnemonic)", "quiz": "5. Quick Quiz", "option": "Option"}
         if level == "university":
-            return {
-                "role": "university professor and academic tutor",
-                "summary": "1. Structured Academic Summary",
-                "defs": "2. Key Concepts, Definitions & Exam Points",
-                "traps": "3. Common Misconceptions & Exam Traps",
-                "mnemonic": "4. Quick Review Takeaway",
-                "quiz": "5. Quick Review Quiz",
-                "option": "Option",
-            }
+            return {"role": "university professor and academic tutor", "summary": "1. Structured Academic Summary", "defs": "2. Key Concepts, Definitions & Exam Points", "traps": "3. Common Misconceptions & Exam Traps", "mnemonic": "4. Quick Review Takeaway", "quiz": "5. Quick Review Quiz", "option": "Option"}
         if level == "tech":
-            return {
-                "role": "senior engineer and technical mentor",
-                "summary": "1. Technical Summary",
-                "defs": "2. Key Concepts, APIs & Core Rules",
-                "traps": "3. Common Pitfalls & Debugging Traps",
-                "mnemonic": "4. Rule of Thumb",
-                "quiz": "5. Quick Technical Quiz",
-                "option": "Option",
-            }
-        return {
-            "role": "philosophy & humanities professor",
-            "summary": "1. Core Thesis & Summary",
-            "defs": "2. Key Concepts & Terms",
-            "traps": "3. Common Misreadings & Contradictions",
-            "mnemonic": "4. Mental Framework",
-            "quiz": "5. Quick Review Questions",
-            "option": "Option",
-        }
+            return {"role": "senior engineer and technical mentor", "summary": "1. Technical Summary", "defs": "2. Key Concepts, APIs & Core Rules", "traps": "3. Common Pitfalls & Debugging Traps", "mnemonic": "4. Rule of Thumb", "quiz": "5. Quick Technical Quiz", "option": "Option"}
+        return {"role": "philosophy & humanities professor", "summary": "1. Core Thesis & Summary", "defs": "2. Key Concepts & Terms", "traps": "3. Common Misreadings & Contradictions", "mnemonic": "4. Mental Framework", "quiz": "5. Quick Review Questions", "option": "Option"}
 
-# ------------------------------------------
-# PROMPT BUILDERS (LEVEL-AWARE)
-# ------------------------------------------
 def build_study_prompt(out_lang, part_index, part_total, quiz_count, level):
     h = level_labels(out_lang, level)
     ln = lang_name(out_lang)
@@ -929,7 +736,7 @@ def build_study_prompt(out_lang, part_index, part_total, quiz_count, level):
         f"Options grid example: {ex_opts} Details example: {ex_det}"
     )
 
-def build_quiz_json_prompt(out_lang, part_index, part_total, quiz_count, level):
+def build_quiz_json_prompt(out_lang, part_index, part_total, quiz_count, level, avoid_stems=None):
     ln = lang_name(out_lang)
     lvl_desc = {
         "highschool": "high-school/Konkur conceptual level",
@@ -937,6 +744,10 @@ def build_quiz_json_prompt(out_lang, part_index, part_total, quiz_count, level):
         "tech": "technical/engineering practical and conceptual level",
         "philosophy": "philosophy/humanities analytical level",
     }.get(level, "academic conceptual level")
+    avoid_str = ""
+    if avoid_stems:
+        avoid_list = "\n".join([f"- {s}" for s in avoid_stems[:30]])
+        avoid_str = f"\nDO NOT repeat or paraphrase any of these already-generated question stems:\n{avoid_list}\n"
     return f"""You are a strict exam generator. Based ONLY on the provided text (part {part_index} of {part_total}), create exactly {quiz_count} high-quality multiple-choice questions at {lvl_desc} in fluent {ln}.
 Return ONLY a valid JSON object (no markdown fences, no commentary, no HTML) with this exact schema:
 {{
@@ -952,8 +763,8 @@ Return ONLY a valid JSON object (no markdown fences, no commentary, no HTML) wit
 CRITICAL RULES:
 - "options" MUST have exactly 4 clean strings (do NOT prefix with "Option 1:" or "گزینه ۱:").
 - "correct" MUST be an integer 0, 1, 2, or 3 (0-based index of the correct option).
-- Make questions conceptual and non-repetitive.
-- Output ONLY the raw JSON object."""
+- Make questions conceptual, distinct, and non-repetitive.
+- Output ONLY the raw JSON object.{avoid_str}"""
 
 def build_flashcards_prompt(out_lang, part_index, part_total):
     ln = lang_name(out_lang)
@@ -1002,65 +813,120 @@ def build_philosophy_prompt(out_lang, part_index, part_total):
 5. Three Reflective Questions"""
 
 # ------------------------------------------
-# QUIZ JSON PARSER & CLEANER
+# ROBUST QUIZ JSON PARSER
 # ------------------------------------------
 def clean_option_text(s):
     s = str(s).strip()
     s = re.sub(r'^(گزینه|Option|Choice|گزینهٔ)\s*\d+\s*[:：.\-–]\s*', '', s, flags=re.I).strip()
     return s
 
+def _parse_correct_index(corr, opts_clean):
+    if isinstance(corr, bool):
+        return 0 if corr else 0
+    if isinstance(corr, int):
+        return corr if 0 <= corr <= 3 else (corr - 1 if 1 <= corr <= 4 else 0)
+    if isinstance(corr, str):
+        c = corr.strip().lower()
+        if c in ("a", "option a", "choice a"):
+            return 0
+        if c in ("b", "option b", "choice b"):
+            return 1
+        if c in ("c", "option c", "choice c"):
+            return 2
+        if c in ("d", "option d", "choice d"):
+            return 3
+        if c in ("1", "گزینه 1", "گزینه ۱", "option 1"):
+            return 0
+        if c in ("2", "گزینه 2", "گزینه ۲", "option 2"):
+            return 1
+        if c in ("3", "گزینه 3", "گزینه ۳", "option 3"):
+            return 2
+        if c in ("4", "گزینه 4", "گزینه ۴", "option 4"):
+            return 3
+        # if string matches option text
+        for idx, o in enumerate(opts_clean):
+            if c == o.lower():
+                return idx
+        digits = re.sub(r'[^0-9]', '', c)
+        if digits:
+            num = int(digits)
+            if 0 <= num <= 3:
+                return num
+            if 1 <= num <= 4:
+                return num - 1
+    return 0
+
 def parse_questions_json(raw_text):
     if not raw_text:
         return []
     txt = re.sub(r'```json\s*', '', raw_text, flags=re.I)
     txt = re.sub(r'```', '', txt).strip()
-    start = txt.find('{')
-    end = txt.rfind('}')
-    if start == -1 or end == -1 or end <= start:
-        return []
-    candidate = txt[start:end+1]
+
     data = None
-    try:
-        data = json.loads(candidate)
-    except Exception:
-        try:
-            fixed = re.sub(r',\s*([}\]])', r'\1', candidate)
-            data = json.loads(fixed)
-        except Exception:
-            return []
-    qlist = data.get("questions", []) if isinstance(data, dict) else []
+    # Try direct object or array
+    start_obj = txt.find('{')
+    start_arr = txt.find('[')
+    candidates = []
+    if start_obj != -1:
+        end_obj = txt.rfind('}')
+        if end_obj > start_obj:
+            candidates.append(txt[start_obj:end_obj+1])
+    if start_arr != -1:
+        end_arr = txt.rfind(']')
+        if end_arr > start_arr:
+            candidates.append(txt[start_arr:end_arr+1])
+
+    for cand in candidates:
+        for attempt in (
+            cand,
+            re.sub(r',\s*([}\]])', r'\1', cand),
+        ):
+            try:
+                data = json.loads(attempt)
+                if data:
+                    break
+            except Exception:
+                continue
+        if data:
+            break
+
+    # Fallback: extract individual {...} blocks containing "question" and "options"
+    if not data:
+        blocks = re.findall(r'\{[^{}]*"question"[^{}]*"options"[\s\S]*?\}', txt)
+        qlist_raw = []
+        for b in blocks:
+            try:
+                qlist_raw.append(json.loads(re.sub(r',\s*([}\]])', r'\1', b)))
+            except Exception:
+                continue
+        data = {"questions": qlist_raw}
+
+    if isinstance(data, list):
+        qlist = data
+    elif isinstance(data, dict):
+        qlist = data.get("questions") or data.get("items") or data.get("mcqs") or []
+    else:
+        qlist = []
+
+    if not isinstance(qlist, list):
+        return []
+
     cleaned = []
     for item in qlist:
         if not isinstance(item, dict):
             continue
-        q_text = str(item.get("question", "")).strip()
-        opts = item.get("options", [])
-        if not q_text or not isinstance(opts, list) or len(opts) != 4:
+        q_text = str(item.get("question") or item.get("q") or "").strip()
+        opts = item.get("options") or item.get("choices") or item.get("answers") or []
+        if isinstance(opts, dict):
+            opts = [opts[k] for k in sorted(opts.keys())]
+        if not q_text or not isinstance(opts, list) or len(opts) < 4:
             continue
-        opts_clean = [clean_option_text(o) for o in opts]
+        opts_clean = [clean_option_text(o) for o in opts[:4]]
         if any(not o for o in opts_clean):
             continue
-        corr = item.get("correct", 0)
-        try:
-            if isinstance(corr, str):
-                c_low = corr.strip().lower()
-                if c_low in ("a", "1", "option 1", "گزینه 1", "گزینه ۱"):
-                    corr_idx = 0
-                elif c_low in ("b", "2", "option 2", "گزینه 2", "گزینه ۲"):
-                    corr_idx = 1
-                elif c_low in ("c", "3", "option 3", "گزینه 3", "گزینه ۳"):
-                    corr_idx = 2
-                elif c_low in ("d", "4", "option 4", "گزینه 4", "گزینه ۴"):
-                    corr_idx = 3
-                else:
-                    corr_idx = int(re.sub(r'[^0-9]', '', c_low) or "0")
-            else:
-                corr_idx = int(corr)
-        except Exception:
-            corr_idx = 0
-        if corr_idx < 0 or corr_idx > 3:
-            corr_idx = 0
-        expl = str(item.get("explanation", "")).strip()
+        corr_raw = item.get("correct", item.get("answer", item.get("correct_index", 0)))
+        corr_idx = _parse_correct_index(corr_raw, opts_clean)
+        expl = str(item.get("explanation") or item.get("why") or "").strip()
         cleaned.append({
             "question": q_text,
             "options": opts_clean,
@@ -1254,10 +1120,10 @@ if not api_key:
 else:
     genai.configure(api_key=api_key)
     MODEL_CHAIN = [
-        ("gemini-3.5-flash-lite", 45),
-        ("gemini-2.0-flash", 45),
-        ("gemini-1.5-flash", 45),
-        ("gemini-3.8-flash", 25),
+        ("gemini-3.5-flash-lite", 60),
+        ("gemini-2.0-flash", 60),
+        ("gemini-1.5-flash", 60),
+        ("gemini-3.8-flash", 30),
     ]
 
     def is_skip_model_error(err_str):
@@ -1267,6 +1133,33 @@ else:
             "404" in e or "not found" in e or "504" in e or "deadline expired" in e or
             "503" in e or "unavailable" in e or "timeout" in e
         )
+
+    exhausted_models = set()
+    exhausted_lock = threading.Lock()
+
+    def generate_with_fallback(prompt, max_tokens=8192):
+        last_err = None
+        for model_name, timeout_sec in MODEL_CHAIN:
+            with exhausted_lock:
+                if model_name in exhausted_models:
+                    continue
+            try:
+                m = genai.GenerativeModel(model_name)
+                resp = m.generate_content(
+                    prompt,
+                    generation_config={"max_output_tokens": max_tokens},
+                    request_options={"timeout": timeout_sec}
+                )
+                return resp.text, model_name
+            except Exception as e:
+                err_str = str(e)
+                last_err = err_str
+                if is_skip_model_error(err_str):
+                    with exhausted_lock:
+                        exhausted_models.add(model_name)
+                    continue
+                raise e
+        raise Exception(f"All models failed. Last error: {last_err}")
 
     col1, col2 = st.columns([1, 1])
 
@@ -1291,7 +1184,7 @@ else:
         print_header_on = False
 
         if mode == "Study Mode" and study_output_type == "quiz":
-            quiz_q_select = st.selectbox(T("quiz_questions_count_label"), (5, 10, 15, 20, 30), index=1)
+            quiz_q_select = st.selectbox(T("quiz_questions_count_label"), (5, 10, 15, 20, 30), index=0)
 
         if mode == "Teacher Mode":
             total_q_select = st.selectbox(T("total_questions_label"), (10, 20, 30), index=1)
@@ -1355,20 +1248,36 @@ else:
                 out_lang = detected_lang if out_lang_choice == "auto" else out_lang_choice
                 resolved_level = resolve_level(level_choice, detected_lang)
                 past_memory = get_memory_context()
-                chunks = chunk_text(final_text, max_chars=11000, overlap_chars=400)
-                total_chunks = len(chunks)
                 subj_clean = subject_input.strip() or (mode + " / General")
 
                 is_interactive_quiz = (mode == "Study Mode" and study_output_type == "quiz")
 
-                if mode == "Teacher Mode":
-                    per_chunk_q = max(2, round(total_q_select / total_chunks))
-                elif is_interactive_quiz:
-                    per_chunk_q = max(2, round(quiz_q_select / total_chunks))
-                elif mode == "Study Mode" and study_output_type == "study_guide":
-                    per_chunk_q = max(1, round(3 / total_chunks))
+                raw_chunks = chunk_text(final_text, max_chars=11000, overlap_chars=400)
+
+                # For interactive quiz: don't hammer 20 chunks if user only asked 5 questions.
+                if is_interactive_quiz:
+                    if len(raw_chunks) > quiz_q_select:
+                        chunks = pick_even_chunks(raw_chunks, quiz_q_select)
+                    else:
+                        chunks = raw_chunks
                 else:
-                    per_chunk_q = 3
+                    chunks = raw_chunks
+
+                total_chunks = len(chunks)
+
+                # Exact question distribution across chunks
+                if is_interactive_quiz:
+                    base_q = quiz_q_select // total_chunks
+                    rem_q = quiz_q_select % total_chunks
+                    per_chunk_counts = [base_q + (1 if i < rem_q else 0) for i in range(total_chunks)]
+                    per_chunk_counts = [max(1, c) for c in per_chunk_counts]
+                elif mode == "Teacher Mode":
+                    base_q = total_q_select // total_chunks
+                    rem_q = total_q_select % total_chunks
+                    per_chunk_counts = [base_q + (1 if i < rem_q else 0) for i in range(total_chunks)]
+                    per_chunk_counts = [max(1, c) for c in per_chunk_counts]
+                else:
+                    per_chunk_counts = [3] * total_chunks
 
                 dark_box(
                     T("chunk_info", chars=len(final_text), parts=total_chunks)
@@ -1376,40 +1285,14 @@ else:
                     + T("input_lang_info", inp=LANG_UI[ui_lang][detected_lang], out=LANG_UI[ui_lang][out_lang])
                 )
 
-                exhausted_models = set()
-                exhausted_lock = threading.Lock()
-
-                def generate_with_fallback(prompt):
-                    last_err = None
-                    for model_name, timeout_sec in MODEL_CHAIN:
-                        with exhausted_lock:
-                            if model_name in exhausted_models:
-                                continue
-                        try:
-                            m = genai.GenerativeModel(model_name)
-                            resp = m.generate_content(
-                                prompt,
-                                generation_config={"max_output_tokens": 4096},
-                                request_options={"timeout": timeout_sec}
-                            )
-                            return resp.text, model_name
-                        except Exception as e:
-                            err_str = str(e)
-                            last_err = err_str
-                            if is_skip_model_error(err_str):
-                                with exhausted_lock:
-                                    exhausted_models.add(model_name)
-                                continue
-                            raise e
-                    raise Exception(f"All models failed. Last error: {last_err}")
-
                 def process_chunk(chunk_data):
                     i, chunk = chunk_data
                     pi, pt = i + 1, total_chunks
+                    q_here = per_chunk_counts[i]
                     try:
                         if mode == "Study Mode":
                             if study_output_type == "quiz":
-                                base_prompt = build_quiz_json_prompt(out_lang, pi, pt, per_chunk_q, resolved_level)
+                                base_prompt = build_quiz_json_prompt(out_lang, pi, pt, q_here, resolved_level)
                             elif study_output_type == "flashcards":
                                 base_prompt = build_flashcards_prompt(out_lang, pi, pt)
                             elif study_output_type == "worked":
@@ -1417,10 +1300,10 @@ else:
                             elif study_output_type == "plan7":
                                 base_prompt = build_plan7_prompt(out_lang, pi, pt)
                             else:
-                                base_prompt = build_study_prompt(out_lang, pi, pt, per_chunk_q, resolved_level)
+                                base_prompt = build_study_prompt(out_lang, pi, pt, q_here, resolved_level)
                         elif mode == "Teacher Mode":
                             base_prompt = build_teacher_prompt(
-                                out_lang, pi, pt, per_chunk_q, difficulty,
+                                out_lang, pi, pt, q_here, difficulty,
                                 lesson_plan_on, rubric_on, print_header_on, resolved_level
                             )
                         else:
@@ -1430,7 +1313,7 @@ else:
                             base_prompt += f"\n\n[System memory]:\n{past_memory}"
 
                         full_prompt = f"{base_prompt}\n\nText (part {pi} of {pt}):\n{chunk}"
-                        text_out, used_model = generate_with_fallback(full_prompt)
+                        text_out, used_model = generate_with_fallback(full_prompt, max_tokens=8192)
                         return i, text_out, used_model, None
                     except Exception as e:
                         return i, None, None, f"Part {pi} error: {str(e)}"
@@ -1451,11 +1334,13 @@ else:
                         errors.append(err)
                     else:
                         results[i] = text_out
-                        used_models.add(used_model)
+                        if used_model:
+                            used_models.add(used_model)
                     progress_bar.progress(1.0)
                 else:
                     status_text.markdown(T("processing_multi", n=total_chunks))
-                    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+                    max_w = 3 if is_interactive_quiz else 5
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=max_w) as executor:
                         futures = {executor.submit(process_chunk, task): task for task in tasks}
                         for future in concurrent.futures.as_completed(futures):
                             i, text_out, used_model, err = future.result()
@@ -1463,7 +1348,8 @@ else:
                                 errors.append(err)
                             else:
                                 results[i] = text_out
-                                used_models.add(used_model)
+                                if used_model:
+                                    used_models.add(used_model)
                             completed += 1
                             elapsed = int(time.time() - start_all)
                             progress_bar.progress(completed / total_chunks)
@@ -1490,6 +1376,9 @@ else:
                         .replace(r'\Delta', 'Δ').replace('\\', '')
                     )
 
+                    # ==========================================
+                    # INTERACTIVE QUIZ MODE (+ AUTO TOP-UP)
+                    # ==========================================
                     if is_interactive_quiz:
                         all_questions = []
                         for r in results:
@@ -1497,8 +1386,28 @@ else:
                                 all_questions.extend(parse_questions_json(r))
                         all_questions = dedupe_questions(all_questions)
 
-                        if len(all_questions) > quiz_q_select:
-                            all_questions = all_questions[:quiz_q_select]
+                        # Top-up loop if fewer than requested
+                        topup_attempt = 0
+                        while len(all_questions) < quiz_q_select and topup_attempt < 3:
+                            missing = quiz_q_select - len(all_questions)
+                            topup_attempt += 1
+                            dark_box(T("topup_info", n=quiz_q_select), border_color="#ffd700")
+                            avoid = [q["question"] for q in all_questions]
+                            sample_text = final_text[:15000]
+                            topup_prompt = build_quiz_json_prompt(
+                                out_lang, 1, 1, missing, resolved_level, avoid_stems=avoid
+                            ) + f"\n\nSource text excerpt:\n{sample_text}"
+                            try:
+                                t_text, t_model = generate_with_fallback(topup_prompt, max_tokens=4096)
+                                if t_model:
+                                    used_models.add(t_model)
+                                new_qs = parse_questions_json(t_text)
+                                all_questions = dedupe_questions(all_questions + new_qs)
+                            except Exception as e:
+                                errors.append(f"Top-up error: {e}")
+                                break
+
+                        all_questions = all_questions[:quiz_q_select]
 
                         if not all_questions:
                             dark_box("❌ نتوانستم سؤالات معتبر از خروجی JSON استخراج کنم. دوباره تلاش کن.", border_color="#F44336")
@@ -1522,11 +1431,22 @@ else:
                                 "lang": out_lang,
                                 "xp_awarded": xp_award,
                             }
-                            dark_box(T("success_analysis", sec=total_elapsed) + f" (+{xp_award} XP)", border_color="#4CAF50")
+                            dark_box(
+                                T("success_analysis", sec=total_elapsed)
+                                + f" (+{xp_award} XP) — {len(all_questions)} Qs",
+                                border_color="#4CAF50"
+                            )
 
-                            summary_html = "<ol>" + "".join([f"<li><strong>{q['question']}</strong><ul>" + "".join([f"<li>{o}</li>" for o in q['options']]) + "</ul></li>" for q in all_questions]) + "</ol>"
+                            summary_html = "<ol>" + "".join([
+                                f"<li><strong>{q['question']}</strong><ul>"
+                                + "".join([f"<li>{o}</li>" for o in q['options']])
+                                + "</ul></li>" for q in all_questions
+                            ]) + "</ol>"
                             save_to_history("Study Mode", wrap_dark_html(summary_html, title=T("title_quiz"), lang=out_lang))
 
+                    # ==========================================
+                    # OTHER MODES
+                    # ==========================================
                     else:
                         xp_award = 50 + min(100, total_chunks * 15)
                         if mode == "Teacher Mode":
@@ -1602,7 +1522,7 @@ else:
                         with st.spinner(T("memory_spinner")):
                             try:
                                 mem_prompt = f"Write a 2-line summary for system memory:\n{combined_response_text[:3000]}"
-                                mem_text, _ = generate_with_fallback(mem_prompt)
+                                mem_text, _ = generate_with_fallback(mem_prompt, max_tokens=256)
                                 save_memory(mem_text.strip())
                             except Exception:
                                 pass
@@ -1616,7 +1536,6 @@ else:
             q_dir = "rtl" if quiz_lang == "fa" else "ltr"
             q_align = "right" if quiz_lang == "fa" else "left"
 
-            # Inject CSS so button labels follow quiz language direction & align
             st.markdown(
                 f"""<style>
                 div[data-testid="stButton"] button {{
