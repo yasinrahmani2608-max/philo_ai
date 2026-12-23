@@ -3,6 +3,7 @@ import streamlit.components.v1 as components
 import os
 import re
 import uuid
+import json
 import datetime
 import time
 import threading
@@ -15,7 +16,7 @@ from supabase import create_client
 # ------------------------------------------
 # PAGE CONFIG
 # ------------------------------------------
-st.set_page_config(page_title="Philo-AI", page_icon="🏛️", layout="wide")
+st.set_page_config(page_title="Philo-AI | Pro", page_icon="🏛️", layout="wide")
 
 # ------------------------------------------
 # LANGUAGE HELPERS
@@ -49,20 +50,46 @@ def detect_text_language(text):
 def lang_name(code):
     return "Persian (Farsi)" if code == "fa" else "English"
 
-LANG_UI = {
-    "en": {"en": "English", "fa": "Persian (Farsi)"},
-    "fa": {"en": "انگلیسی", "fa": "فارسی"},
+LANG_UI = {"en": {"en": "English", "fa": "Persian"}, "fa": {"en": "انگلیسی", "fa": "فارسی"}}
+
+MODE_DISPLAY = {
+    "en": {
+        "Philosophy Mode": "Philosophy Mode",
+        "Study Mode": "Student / Study Mode",
+        "Teacher Mode": "Teacher Pro Mode",
+    },
+    "fa": {
+        "Philosophy Mode": "حالت فلسفه",
+        "Study Mode": "حالت دانش‌آموز / مطالعه",
+        "Teacher Mode": "حالت معلم تخصصی",
+    }
 }
 
-# ------------------------------------------
-# UI TRANSLATIONS
-# ------------------------------------------
+OUT_DISPLAY = {
+    "en": {
+        "study_guide": "Study Guide",
+        "quiz": "Interactive Quiz",
+        "flashcards": "Flashcards (Leitner)",
+        "worked": "Step-by-Step Solved Examples",
+        "plan7": "7-Day Study Plan",
+    },
+    "fa": {
+        "study_guide": "جزوه درسی",
+        "quiz": "آزمون تعاملی",
+        "flashcards": "فلش‌کارت لایتنر",
+        "worked": "حل گام‌به‌گام و مثال",
+        "plan7": "برنامه مرور ۷ روزه",
+    }
+}
+
 UI = {
     "en": {
-        "subtitle": "Intelligent Text Analyzer | Pro Edition",
+        "subtitle": "Intelligent Study & Exam Engine | Pro Edition",
+        "nav_workbench": "🛠️ Workbench",
+        "nav_dashboard": "📊 Progress & Streak",
         "sidebar_account": "### 💎 Account Status",
-        "plan_free": "Free Plan",
-        "remaining": "Analyses remaining: 2 of 3",
+        "plan_free": "Pro Student Plan",
+        "remaining": "Daily goal: 150 XP",
         "mode_label": "Processing Mode",
         "output_lang_label": "🌐 Output Language",
         "out_auto": "Auto (match input)",
@@ -70,45 +97,83 @@ UI = {
         "out_fa": "فارسی",
         "history_title": "### 📜 Analysis History",
         "no_history": "No analyses yet.",
-        "input_title": "### 📜 Input Text",
-        "paste_label": "Paste your text:",
-        "output_type_label": "Output Type:",
-        "study_guide": "Study Guide",
-        "quiz": "Quiz",
+        "input_title": "### 📜 Input Text & Settings",
+        "paste_label": "Paste text:",
+        "subject_label": "Subject / Chapter (for progress tracking):",
+        "subject_placeholder": "e.g. Biology 12 - Ch1",
+        "output_type_label": "Student Output Type:",
         "total_questions_label": "Total questions:",
-        "upload_label": "Or upload a PDF (max 200 pages)",
-        "analyze_btn": "Analyze Premium 🚀",
+        "difficulty_label": "Exam difficulty:",
+        "diff_balanced": "Balanced",
+        "diff_exam": "Konkur / Hard",
+        "diff_conceptual": "Deep Conceptual",
+        "teacher_extras_label": "Teacher Pro Add-ons:",
+        "t_lesson_plan": "Include 45-min Lesson Plan",
+        "t_rubric": "Include Grading Rubric & Time Plan",
+        "t_print_header": "Printable Exam Header",
+        "upload_label": "Or upload PDF (max 200 pages)",
+        "analyze_btn": "Run Pro Engine 🚀",
         "output_title": "### 🦉 Analysis & Output",
         "history_showing": "Showing history:",
         "close_history": "Close history & return",
         "download_html": "📥 Download HTML",
         "download_md": "📥 Download Markdown",
-        "no_text_warn": "No valid text found. If the PDF is scanned (image-based), text cannot be extracted; paste the text manually.",
+        "no_text_warn": "No valid text found. If scanned PDF, paste text manually.",
         "db_error": "Supabase error",
-        "success_analysis": "✅ Analysis completed successfully! (⏱ {sec} s)",
-        "chunk_info": "📄 Length: {chars} chars | Parts: {parts} (Parallel Pro)",
-        "input_lang_info": "Input language: {inp} → Output: {out}",
-        "models_used": "🤖 Models used: {models} | ⏱ Total time: {sec} s",
+        "success_analysis": "✅ Completed! (⏱ {sec} s)",
+        "chunk_info": "📄 Length: {chars} chars | Parts: {parts} | +XP gained",
+        "input_lang_info": "Input: {inp} → Output: {out}",
+        "models_used": "🤖 Models: {models} | ⏱ {sec} s",
         "processing_single": "⏳ Analyzing part 1 of 1...",
         "processing_multi": "⏳ Processing {n} parts in parallel...",
-        "part_done": "✅ {done} of {total} parts completed | ⏱ {sec} s",
-        "view_output_header": "### 🦉 View Analysis & Study Guide",
+        "part_done": "✅ {done}/{total} parts | ⏱ {sec} s",
+        "view_output_header": "### 🦉 View Analysis",
         "title_study": "Philo-AI Study Guide",
-        "title_quiz": "Philo-AI Quiz",
-        "title_teacher": "Philo-AI Conceptual Exam ({n} Questions)",
+        "title_quiz": "Philo-AI Interactive Quiz",
+        "title_teacher": "Philo-AI Pro Exam ({n} Questions)",
         "title_phil": "Philo-AI Philosophical Analysis",
+        "title_cards": "Philo-AI Flashcards",
         "dl_study_html": "📥 Download Study Guide (HTML)",
         "dl_quiz_html": "📥 Download Quiz (HTML)",
         "dl_teacher_html": "📥 Download Exam (HTML)",
         "dl_teacher_md": "📥 Download Raw Markdown",
         "dl_phil_html": "📥 Download Analysis (HTML)",
         "memory_spinner": "Updating memory...",
+        "quick_score_title": "🎯 Log Quiz Score & Earn XP",
+        "quick_score_label": "Your score (%) on this quiz:",
+        "log_score_btn": "Save Score & Update Streak",
+        "score_saved": "✅ Score saved! +{xp} XP added. Streak updated.",
+        # Dashboard
+        "dash_title": "📊 Progress, Streak & Mastery Dashboard",
+        "dash_streak": "🔥 Current Streak",
+        "dash_days": "days",
+        "dash_xp": "⚡ Total XP",
+        "dash_level": "🏆 Level",
+        "dash_analyses": "📚 Analyses",
+        "dash_quizzes": "🧪 Quizzes Logged",
+        "dash_avg_score": "📈 Avg Score",
+        "dash_daily_goal": "🎯 Daily Goal Progress",
+        "dash_xp_today": "XP today",
+        "dash_last7": "📅 Last 7 Days Activity",
+        "dash_badges": "🎖️ Badges",
+        "dash_subjects": "🧠 Subject Mastery & Weak Spots",
+        "dash_no_subjects": "Complete analyses with a subject name to see mastery.",
+        "dash_recent": "🕘 Recent Activity Log",
+        "dash_no_log": "No activity logged yet.",
+        "dash_hint_refresh": "Refresh after completing a task to update streak.",
+        "badge_1": "🌱 First Step",
+        "badge_2": "🔥 3-Day Streak",
+        "badge_3": "⚡ 500 XP",
+        "badge_4": "🧪 Quiz Master",
+        "badge_5": "🏆 Level 5",
     },
     "fa": {
-        "subtitle": "دستیار هوشمند تحلیل متون | نسخه پریمیوم حرفه‌ای",
-        "sidebar_account": "### 💎 وضعیت حساب کاربری",
-        "plan_free": "پلن رایگان (Free Plan)",
-        "remaining": "تحلیل‌های باقی‌مانده: ۲ از ۳",
+        "subtitle": "موتور هوشمند مطالعه و آزمون | نسخه تخصصی",
+        "nav_workbench": "🛠️ کارگاه تحلیل",
+        "nav_dashboard": "📊 داشبورد پیشرفت و استریک",
+        "sidebar_account": "### 💎 وضعیت حساب",
+        "plan_free": "پلن دانش‌آموز حرفه‌ای",
+        "remaining": "هدف روزانه: ۱۵۰ XP",
         "mode_label": "حالت پردازش",
         "output_lang_label": "🌐 زبان خروجی",
         "out_auto": "خودکار (مطابق ورودی)",
@@ -116,50 +181,75 @@ UI = {
         "out_fa": "فارسی",
         "history_title": "### 📜 تاریخچه تحلیل‌ها",
         "no_history": "هنوز تحلیلی انجام نشده است.",
-        "input_title": "### 📜 ورودی متن",
+        "input_title": "### 📜 ورودی متن و تنظیمات",
         "paste_label": "متن خود را پیست کنید:",
-        "output_type_label": "نوع خروجی (Output Type):",
-        "study_guide": "جزوه درسی (Study Guide)",
-        "quiz": "آزمون تستی (Quiz)",
+        "subject_label": "درس / مبحث (برای داشبورد پیشرفت):",
+        "subject_placeholder": "مثلاً زیست دوازدهم - فصل ۱",
+        "output_type_label": "نوع خروجی دانش‌آموز:",
         "total_questions_label": "تعداد کل سؤالات:",
+        "difficulty_label": "سطح دشواری آزمون:",
+        "diff_balanced": "متعادل",
+        "diff_exam": "کنکوری / دشوار",
+        "diff_conceptual": "مفهومی عمیق",
+        "teacher_extras_label": "افزونه‌های معلم تخصصی:",
+        "t_lesson_plan": "افزودن طرح درس ۴۵ دقیقه‌ای",
+        "t_rubric": "افزودن بارم‌بندی و زمان‌بندی",
+        "t_print_header": "سربرگ آزمون قابل پرینت",
         "upload_label": "یا فایل PDF را آپلود کنید (حداکثر ۲۰۰ صفحه)",
-        "analyze_btn": "پردازش و تحلیل پریمیوم 🚀",
+        "analyze_btn": "اجرای موتور تخصصی 🚀",
         "output_title": "### 🦉 تحلیل و خروجی",
         "history_showing": "در حال نمایش تاریخچه:",
         "close_history": "بستن تاریخچه و بازگشت",
         "download_html": "📥 دانلود فایل (HTML)",
-        "download_md": "📥 دانلود فایل (Markdown)",
-        "no_text_warn": "متن معتبری پیدا نشد. اگر PDF اسکن‌شده (عکس‌دار) است، متن آن قابل استخراج نیست؛ متن را پیست کن.",
+        "download_md": "📥 دانلود متن خام (Markdown)",
+        "no_text_warn": "متن معتبری پیدا نشد. اگر PDF اسکن‌شده است، متن را پیست کن.",
         "db_error": "خطای Supabase",
-        "success_analysis": "✅ تحلیل با موفقیت انجام شد! (⏱ {sec} ثانیه)",
-        "chunk_info": "📄 طول متن: {chars} کاراکتر | تعداد بخش‌ها: {parts} (پردازش موازی پریمیوم)",
-        "input_lang_info": "زبان ورودی: {inp} → خروجی: {out}",
-        "models_used": "🤖 مدل(های) استفاده‌شده: {models} | ⏱ زمان کل: {sec} ثانیه",
+        "success_analysis": "✅ تحلیل کامل شد! (⏱ {sec} ثانیه)",
+        "chunk_info": "📄 طول متن: {chars} کاراکتر | بخش‌ها: {parts} | +XP ثبت شد",
+        "input_lang_info": "ورودی: {inp} → خروجی: {out}",
+        "models_used": "🤖 مدل‌ها: {models} | ⏱ {sec} ثانیه",
         "processing_single": "⏳ در حال تحلیل بخش ۱ از ۱...",
-        "processing_multi": "⏳ در حال پردازش موازی {n} بخش...",
-        "part_done": "✅ {done} از {total} بخش تمام شد | ⏱ {sec} ثانیه",
-        "view_output_header": "### 🦉 مشاهده تحلیل و جزوه",
+        "processing_multi": "⏳ پردازش موازی {n} بخش...",
+        "part_done": "✅ {done} از {total} بخش | ⏱ {sec} ثانیه",
+        "view_output_header": "### 🦉 مشاهده تحلیل",
         "title_study": "جزوه درسی Philo-AI",
-        "title_quiz": "آزمون تستی Philo-AI",
-        "title_teacher": "آزمون مفهومی {n} سؤالی",
+        "title_quiz": "آزمون تعاملی Philo-AI",
+        "title_teacher": "آزمون تخصصی {n} سؤالی Philo-AI",
         "title_phil": "تحلیل فلسفی Philo-AI",
+        "title_cards": "فلش‌کارت‌های مرور Philo-AI",
         "dl_study_html": "📥 دانلود جزوه (HTML)",
         "dl_quiz_html": "📥 دانلود آزمون (HTML)",
         "dl_teacher_html": "📥 دانلود آزمون (HTML)",
         "dl_teacher_md": "📥 دانلود متن خام (Markdown)",
         "dl_phil_html": "📥 دانلود تحلیل (HTML)",
-        "memory_spinner": "در حال به‌روزرسانی حافظه...",
+        "memory_spinner": "به‌روزرسانی حافظه...",
+        "quick_score_title": "🎯 ثبت نمره آزمون و دریافت XP",
+        "quick_score_label": "نمره‌ت تو این آزمون چند درصد بود؟",
+        "log_score_btn": "ثبت نمره و به‌روزرسانی استریک",
+        "score_saved": "✅ نمره ثبت شد! +{xp} XP اضافه شد و استریک آپدیت شد.",
+        "dash_title": "📊 داشبورد پیشرفت، استریک و تسلط",
+        "dash_streak": "🔥 استریک فعلی",
+        "dash_days": "روز",
+        "dash_xp": "⚡ کل XP",
+        "dash_level": "🏆 سطح",
+        "dash_analyses": "📚 تحلیل‌ها",
+        "dash_quizzes": "🧪 آزمون‌های ثبت‌شده",
+        "dash_avg_score": "📈 میانگین نمره",
+        "dash_daily_goal": "🎯 پیشرفت هدف روزانه",
+        "dash_xp_today": "XP امروز",
+        "dash_last7": "📅 فعالیت ۷ روز اخیر",
+        "dash_badges": "🎖️ نشان‌ها",
+        "dash_subjects": "🧠 تسلط بر مباحث و نقاط ضعف",
+        "dash_no_subjects": "برای دیدن میزان تسلط، تحلیل‌ها را با نام درس ثبت کن.",
+        "dash_recent": "🕘 آخرین فعالیت‌ها",
+        "dash_no_log": "هنوز فعالیتی ثبت نشده.",
+        "dash_hint_refresh": "برای دیدن آخرین تغییرات استریک، صفحه را رفرش کن.",
+        "badge_1": "🌱 اولین قدم",
+        "badge_2": "🔥 استریک ۳ روزه",
+        "badge_3": "⚡ ۵۰۰ XP",
+        "badge_4": "🧪 استاد آزمون",
+        "badge_5": "🏆 سطح ۵",
     }
-}
-
-MODE_DISPLAY = {
-    "en": {"Philosophy Mode": "Philosophy Mode", "Study Mode": "Study Mode", "Teacher Mode": "Teacher Mode"},
-    "fa": {"Philosophy Mode": "حالت فلسفه", "Study Mode": "حالت مطالعه", "Teacher Mode": "حالت معلم"},
-}
-
-OUT_DISPLAY = {
-    "en": {"study_guide": "Study Guide", "quiz": "Quiz"},
-    "fa": {"study_guide": "جزوه درسی (Study Guide)", "quiz": "آزمون تستی (Quiz)"},
 }
 
 def T(key, **kwargs):
@@ -172,9 +262,7 @@ def T(key, **kwargs):
             return s
     return s
 
-# ------------------------------------------
-# SIDEBAR LANGUAGE SELECTOR (neutral labels)
-# ------------------------------------------
+# Neutral language selector
 ui_override = st.sidebar.selectbox(
     "🌐 Language / زبان",
     options=["auto", "en", "fa"],
@@ -182,13 +270,9 @@ ui_override = st.sidebar.selectbox(
     key="ui_lang_override",
     index=0,
 )
-
 ui_lang = detect_browser_ui_lang() if ui_override == "auto" else ui_override
 APP_LANG = ui_lang
 
-# ------------------------------------------
-# DARK BOX HELPER
-# ------------------------------------------
 def dark_box(text, border_color="#c6a87c", bg="#1a1a1a", text_color="#ffffff", lang=None):
     if lang is None:
         lang = globals().get("APP_LANG", "en")
@@ -204,7 +288,7 @@ def dark_box(text, border_color="#c6a87c", bg="#1a1a1a", text_color="#ffffff", l
     st.markdown(html, unsafe_allow_html=True)
 
 # ------------------------------------------
-# BASE CSS (colors, buttons, ☰ menu)
+# BASE CSS
 # ------------------------------------------
 BASE_CSS = """
 <style>
@@ -229,7 +313,6 @@ BASE_CSS = """
         border-radius: 8px !important;
     }
 
-    /* دکمه ☰ بدون مربع و حاشیه */
     div[data-testid="stSidebarCollapsedControl"],
     div[data-testid="collapsedControl"],
     button[data-testid="stExpandSidebarButton"],
@@ -361,9 +444,8 @@ SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
 
 supabase = None
 supabase_error = ""
-
 if not SUPABASE_URL or not SUPABASE_KEY:
-    supabase_error = "SUPABASE_URL or SUPABASE_KEY missing in Secrets."
+    supabase_error = "SUPABASE_URL or SUPABASE_KEY missing."
 else:
     try:
         supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
@@ -377,10 +459,7 @@ def save_to_history(mode, content):
         item_id = str(uuid.uuid4())[:8]
         now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         supabase.table("history").insert({
-            "id": item_id,
-            "mode": mode,
-            "content": content,
-            "timestamp": now
+            "id": item_id, "mode": mode, "content": content, "timestamp": now
         }).execute()
     except Exception as e:
         st.session_state["db_last_error"] = f"History Save Error: {e}"
@@ -411,10 +490,7 @@ def save_memory(summary_text):
         return
     try:
         now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        supabase.table("memory").insert({
-            "summary": summary_text,
-            "timestamp": now
-        }).execute()
+        supabase.table("memory").insert({"summary": summary_text, "timestamp": now}).execute()
         rows = supabase.table("memory").select("id").order("id", desc=True).execute().data
         if len(rows) > 3:
             old_ids = [r["id"] for r in rows[3:]]
@@ -432,6 +508,126 @@ def get_memory_context():
     except Exception as e:
         st.session_state["db_last_error"] = f"Memory Fetch Error: {e}"
     return ""
+
+# ------------------------------------------
+# PROGRESS & STREAK ENGINE
+# ------------------------------------------
+def today_str():
+    return datetime.date.today().strftime("%Y-%m-%d")
+
+def yesterday_str():
+    return (datetime.date.today() - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+
+def ensure_local_progress():
+    if "local_progress" not in st.session_state:
+        st.session_state["local_progress"] = []
+    return st.session_state["local_progress"]
+
+def log_progress_event(event_type, xp, subject="", score=None, details=""):
+    today = today_str()
+    entry = {
+        "date": today,
+        "event_type": event_type,
+        "xp": int(xp),
+        "subject": subject or "General",
+        "score": int(score) if score is not None else None,
+        "details": details[:300],
+        "timestamp": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    if supabase:
+        try:
+            # compute streak from last record
+            last_rows = supabase.table("user_progress").select("last_active, streak").order("id", desc=True).limit(1).execute().data
+            streak = 1
+            if last_rows:
+                last_active = last_rows[0].get("last_active")
+                prev_streak = int(last_rows[0].get("streak") or 1)
+                if last_active == today:
+                    streak = prev_streak
+                elif last_active == yesterday_str():
+                    streak = prev_streak + 1
+                else:
+                    streak = 1
+            supabase.table("user_progress").insert({
+                "user_id": "main",
+                "date": today,
+                "xp": int(xp),
+                "analyses": 1 if event_type in ("analysis", "teacher_analysis") else 0,
+                "quizzes": 1 if event_type == "quiz_score" else 0,
+                "score_sum": int(score) if score is not None else 0,
+                "streak": streak,
+                "last_active": today,
+                "subject": entry["subject"],
+                "event_type": event_type,
+                "details": entry["details"],
+            }).execute()
+            return True
+        except Exception as e:
+            st.session_state["db_last_error"] = f"Progress table error (run SQL): {e}"
+    ensure_local_progress().append(entry)
+    return False
+
+def get_dashboard_data():
+    events = []
+    if supabase:
+        try:
+            rows = supabase.table("user_progress").select("*").order("id", desc=True).limit(200).execute().data
+            if rows:
+                for r in rows:
+                    events.append({
+                        "date": r.get("date") or "",
+                        "event_type": r.get("event_type") or "",
+                        "xp": int(r.get("xp") or 0),
+                        "subject": r.get("subject") or "General",
+                        "score": r.get("score_sum"),
+                        "details": r.get("details") or "",
+                        "streak": int(r.get("streak") or 0),
+                        "is_quiz": int(r.get("quizzes") or 0) > 0,
+                        "is_analysis": int(r.get("analyses") or 0) > 0,
+                    })
+                # re-derive streak properly from dates
+                dates = sorted(set(e["date"] for e in events if e["date"]), reverse=True)
+                streak = 0
+                if dates:
+                    cur = datetime.date.today()
+                    dset = set(dates)
+                    if today_str() in dset or yesterday_str() in dset:
+                        if yesterday_str() in dset and today_str() not in dset:
+                            cur = datetime.date.today() - datetime.timedelta(days=1)
+                        while cur.strftime("%Y-%m-%d") in dset:
+                            streak += 1
+                            cur -= datetime.timedelta(days=1)
+                return {
+                    "events": events,
+                    "streak": streak,
+                    "total_xp": sum(e["xp"] for e in events),
+                    "analyses": sum(1 for e in events if e["is_analysis"]),
+                    "quizzes": sum(1 for e in events if e["is_quiz"]),
+                    "scores": [e["score"] for e in events if e["is_quiz"] and e["score"] is not None],
+                }
+        except Exception as e:
+            st.session_state["db_last_error"] = f"Progress fetch error: {e}"
+
+    # fallback local + history count
+    events = list(ensure_local_progress())
+    hist = get_history()
+    hist_count = len(hist)
+    dates = sorted(set(e["date"] for e in events), reverse=True)
+    streak = 0
+    if dates:
+        cur = datetime.date.today()
+        dset = set(dates)
+        while cur.strftime("%Y-%m-%d") in dset:
+            streak += 1
+            cur -= datetime.timedelta(days=1)
+    return {
+        "events": events,
+        "streak": streak,
+        "total_xp": sum(e["xp"] for e in events) + hist_count * 50,
+        "analyses": len(events) + hist_count,
+        "quizzes": sum(1 for e in events if e["event_type"] == "quiz_score"),
+        "scores": [e["score"] for e in events if e["score"] is not None],
+    }
 
 # ------------------------------------------
 # CHUNKING
@@ -460,7 +656,7 @@ def chunk_text(text, max_chars=11000, overlap_chars=400):
     return chunks
 
 # ------------------------------------------
-# DARK HTML WRAPPERS
+# DARK HTML WRAPPER
 # ------------------------------------------
 WRAP_TEMPLATE = """<!DOCTYPE html>
 <html lang="__LANG__" dir="__DIR__">
@@ -502,6 +698,25 @@ WRAP_TEMPLATE = """<!DOCTYPE html>
         padding: 2px 6px;
         border-radius: 4px;
     }
+    .exam-header {
+        border: 2px solid #c6a87c;
+        border-radius: 10px;
+        padding: 15px;
+        margin-bottom: 20px;
+        background: #121212;
+    }
+    .flash-card {
+        background: #15161c;
+        border: 1px solid #c6a87c;
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 14px;
+    }
+    @media print {
+        body { background: #ffffff !important; color: #000000 !important; }
+        p, span, li, h1, h2, h3, strong { color: #000000 !important; }
+        .exam-header { border-color: #000; }
+    }
 </style>
 </head>
 <body>
@@ -525,7 +740,7 @@ def md_to_dark_html(md_text, title="Philo-AI", lang="fa"):
     return wrap_dark_html(html_body, title=title, lang=lang)
 
 # ------------------------------------------
-# PROMPT BUILDERS (LANGUAGE-AWARE)
+# PROMPT BUILDERS
 # ------------------------------------------
 def _headings(out_lang):
     if out_lang == "fa":
@@ -552,143 +767,111 @@ def _headings(out_lang):
         "wrong_options": "Wrong Options",
     }
 
-STUDY_TEMPLATE = """You are a brilliant, no-nonsense __ROLE__. Simplify the textbook text into fluent __LN__ for a high school/college student. CRITICAL: This text may be part __PI__ of __PT__. Analyze ONLY this part without repeating previous parts. Write ALL output text in __LN__. Use these exact section headings (in __LN__):
-<h3>__H_SUMMARY__</h3>
-<h3>__H_DEFS__</h3>
-<h3>__H_TRAPS__</h3>
-<h3>__H_MNEMONIC__</h3>
-<h3>__H_QUIZ__</h3> (Generate exactly __QC__ multiple-choice questions with 4 options each)
-
-CRITICAL MATH RULES:
-1. DO NOT USE LATEX. NEVER use the backslash character '\\'. Do not write \\frac, \\sin, or \\theta.
-2. Write fractions as (numerator / denominator). Example: (V_0 * sin(x) / g).
-3. Use actual Unicode symbols: θ instead of theta, π for pi, √ for square root, ^ for power.
-
-CRITICAL FORMATTING RULES:
-1. DO NOT USE MARKDOWN TABLES. Use HTML <ul> and <li> for bullet points.
-2. Write the ENTIRE output in valid HTML format. Use <h3> for headers, <p> for paragraphs, <ul><li> for lists, and <strong> for bold text. Do NOT use markdown ** or ###.
-3. DO NOT GENERATE ANY JSON DATA OR GRAPH DATA.
-4. For the quick quiz options, use this HTML flexbox grid format: __EXAMPLE_OPTIONS__ Inside a details element, show the correct option in green and the wrong options in red: __EXAMPLE_DETAILS__
-CRITICAL: Do NOT wrap your HTML output in Markdown code blocks (no ```html). Just output the raw HTML tags directly."""
-
 def build_study_prompt(out_lang, part_index, part_total, quiz_count):
     h = _headings(out_lang)
     ln = lang_name(out_lang)
     role = "Iranian Konkur tutor" if out_lang == "fa" else "academic tutor"
-    option_word = h["option"]
-    example_options = (
+    opt = h["option"]
+    ex_opts = (
         '<div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px;">'
-        f'<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center;">{option_word} 1: [text]</div>'
-        f'<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center;">{option_word} 2: [text]</div>'
-        f'<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center;">{option_word} 3: [text]</div>'
-        f'<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center;">{option_word} 4: [text]</div>'
+        f'<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center;">{opt} 1: [text]</div>'
+        f'<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center;">{opt} 2: [text]</div>'
+        f'<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center;">{opt} 3: [text]</div>'
+        f'<div style="border: 2px solid #555; padding: 10px 15px; border-radius: 8px; flex: 1; min-width: 120px; text-align: center;">{opt} 4: [text]</div>'
         '</div>.'
     )
-    example_details = (
+    ex_det = (
         f'<details><summary style="cursor: pointer; color: gold;">{h["show_answer"]}</summary>'
         f'<p>{h["correct_answer"]}: <span style="color: #4CAF50; font-weight: bold;">(correct option text)</span></p>'
         f'<p>{h["wrong_options"]}: <span style="color: #F44336;">(wrong options)</span></p></details>.'
     )
-    return (STUDY_TEMPLATE
-        .replace("__ROLE__", role)
-        .replace("__LN__", ln)
-        .replace("__PI__", str(part_index))
-        .replace("__PT__", str(part_total))
-        .replace("__H_SUMMARY__", h["summary"])
-        .replace("__H_DEFS__", h["defs"])
-        .replace("__H_TRAPS__", h["traps"])
-        .replace("__H_MNEMONIC__", h["mnemonic"])
-        .replace("__H_QUIZ__", h["quiz"])
-        .replace("__QC__", str(quiz_count))
-        .replace("__EXAMPLE_OPTIONS__", example_options)
-        .replace("__EXAMPLE_DETAILS__", example_details))
-
-QUIZ_TEMPLATE = r"""You are a strict teacher. Based only on the provided text (part __PI__ of __PT__), create exactly __QC__ multiple-choice questions with 4 options each. Write all question text and options in fluent __LN__.
-
-Return ONLY a complete, valid, self-contained HTML snippet. Do not wrap it in Markdown or ```html code fences. Wrap the entire generated output—including the style element, all question and general text, buttons, and script—inside exactly one outer div with this exact inline style: <div style="color: #ffffff; font-family: Tahoma, sans-serif; direction: __DIR__; text-align: __ALIGN__;"> ... </div>. Do not leave any text outside this wrapper. Include a <style> element, the questions and buttons, then a <script> element at the very end inside the wrapper.
-
-For each question, write the question first, then show its 4 options as buttons stacked vertically. Every button MUST have class="q-btn", a matching data-group attribute, and data-correct="true" only on the correct option. Use onclick="checkAnswer(this, false, 'q1')" for wrong options and onclick="checkAnswer(this, true, 'q1')" for the correct option. The visible option text MUST be inside a span. Example:
-<button class="q-btn" data-group="q1" data-correct="false" onclick="checkAnswer(this, false, 'q1')"><span>__OPTION__ 1</span></button>
-
-Include this exact CSS rule in the generated <style> element:
-button { color: white; background-color: transparent; border: 1px solid #ccc; }
-At the very end, include a <script> containing this exact function:
-function checkAnswer(btn, isCorrect, groupId) {
-    var buttons = document.querySelectorAll('button[data-group="' + groupId + '"]');
-    buttons.forEach(function(b) {
-        b.disabled = true;
-        if (b.getAttribute('data-correct') === 'true') {
-            b.style.backgroundColor = '#4CAF50';
-            b.style.color = 'white';
-        }
-    });
-    if (!isCorrect) {
-        btn.style.backgroundColor = '#F44336';
-        btn.style.color = 'white';
-    }
-}
-Output no JavaScript other than the exact function above and no HTML outside the self-contained quiz snippet."""
+    return (
+        f"You are a brilliant, no-nonsense {role}. Simplify the text into fluent {ln}. "
+        f"CRITICAL: This is part {part_index} of {part_total}. Analyze ONLY this part. Write ALL output in {ln}.\n"
+        f"Use HTML with sections: <h3>{h['summary']}</h3>, <h3>{h['defs']}</h3>, <h3>{h['traps']}</h3>, "
+        f"<h3>{h['mnemonic']}</h3>, <h3>{h['quiz']}</h3> (exactly {quiz_count} MCQs, 4 options).\n"
+        "NO LATEX. NO MARKDOWN TABLES. NO JSON. Raw valid HTML tags only, no ```html fences.\n"
+        f"Options grid example: {ex_opts} Details example: {ex_det}"
+    )
 
 def build_quiz_prompt(out_lang, part_index, part_total, quiz_count):
     h = _headings(out_lang)
     ln = lang_name(out_lang)
     dir_ = "rtl" if out_lang == "fa" else "ltr"
     align = "right" if out_lang == "fa" else "left"
-    return (QUIZ_TEMPLATE
-        .replace("__PI__", str(part_index))
-        .replace("__PT__", str(part_total))
-        .replace("__QC__", str(quiz_count))
-        .replace("__LN__", ln)
-        .replace("__DIR__", dir_)
-        .replace("__ALIGN__", align)
-        .replace("__OPTION__", h["option"]))
+    return f"""You are a strict teacher. Based only on provided text (part {part_index} of {part_total}), create exactly {quiz_count} multiple-choice questions with 4 options each in fluent {ln}.
+Return ONLY a complete self-contained HTML snippet wrapped in:
+<div style="color:#ffffff; font-family:Tahoma,sans-serif; direction:{dir_}; text-align:{align};"> ... </div>
+Include <style>button {{ color: white; background-color: transparent; border: 1px solid #ccc; }}</style> and a <script> with checkAnswer(btn, isCorrect, groupId) that disables buttons in that group, colors correct green (#4CAF50), wrong chosen red (#F44336).
+Each question uses buttons with class="q-btn", data-group="q1", data-correct="true/false", and visible text inside <span>{h['option']} 1</span>.
+No other JS, no ```html fences, no text outside wrapper."""
 
-TEACHER_TEMPLATE = """You are an expert exam designer and teacher. Based on the provided textbook text (part __PI__ of __PT__), generate exactly __QC__ high-quality, conceptual multiple-choice questions (4 options each). The questions must be deep and analytical, not just rote memorization. Include common student misconceptions as wrong options (distractors). Write ALL output text in __LN__. At the very end, provide a detailed Answer Key (in __LN__) explaining why the correct answer is right and why the distractors are wrong. Write the entire output in standard Markdown format. NEVER use Markdown tables. Keep it clear and structured."""
+def build_flashcards_prompt(out_lang, part_index, part_total):
+    ln = lang_name(out_lang)
+    return f"""Create 8 high-yield flashcards from part {part_index} of {part_total} in fluent {ln}.
+Output raw HTML only (no ```html fences). Each card as:
+<div class="flash-card"><h4>Q: ...</h4><details><summary>Show Answer</summary><p>A: ...</p></details></div>
+Include key definitions, formulas (no LaTeX, use Unicode θ, π, √, ^), and Konkur traps. Keep answers concise."""
 
-def build_teacher_prompt(out_lang, part_index, part_total, q_count):
-    return (TEACHER_TEMPLATE
-        .replace("__PI__", str(part_index))
-        .replace("__PT__", str(part_total))
-        .replace("__QC__", str(q_count))
-        .replace("__LN__", lang_name(out_lang)))
+def build_worked_prompt(out_lang, part_index, part_total):
+    ln = lang_name(out_lang)
+    return f"""You are an elite problem-solving tutor. For part {part_index} of {part_total}, write in fluent {ln}:
+<h3>1. Core Concepts Used</h3>
+<h3>2. 3 Worked Step-by-Step Examples</h3> (problem statement, step-by-step reasoning, final answer)
+<h3>3. Common Mistakes & Fixes</h3>
+<h3>4. 2 Practice Problems with Hidden Solutions</h3> (use <details><summary>Show Solution</summary>...</details>)
+NO LATEX, no markdown tables, raw HTML tags only (no ```html)."""
 
-PHIL_TEMPLATE = """You are a world-class philosophy tutor. Respond ENTIRELY in __LN__. Based on the provided text (part __PI__ of __PT__), write a deep, structured philosophical analysis in standard Markdown. Use 5 sections with headings translated into __LN__: Main Thesis & Core Problem; Key Concepts & Terms; Arguments, Critiques & Internal Contradictions; Relation to Other Philosophers (Hegel, Kant, Nietzsche, Deleuze, Foucault when relevant); Three Reflective Questions. Keep it dense, sharp, and non-generic."""
+def build_plan7_prompt(out_lang, part_index, part_total):
+    ln = lang_name(out_lang)
+    return f"""Create a tight 7-day study plan based on part {part_index} of {part_total} in fluent {ln}.
+Use HTML <ul><li> per day (Day 1..Day 7), daily 45-min breakdown: review, active recall, quiz, weak points.
+No tables, no LaTeX, raw HTML only, no ```html fences."""
+
+def build_teacher_prompt(out_lang, part_index, part_total, q_count, difficulty, lesson_plan, rubric, print_header):
+    ln = lang_name(out_lang)
+    extras = []
+    if print_header:
+        extras.append("Start with an HTML <div class='exam-header'> block containing student name, class, date, duration, and total score fields.")
+    if lesson_plan:
+        extras.append("At the end add '<h2>Lesson Plan (45 min)</h2>' with minute-by-minute breakdown using <ul><li>.")
+    if rubric:
+        extras.append("At the end add '<h2>Grading Rubric & Time Allocation</h2>' with points per question and difficulty tag.")
+    extras_str = " ".join(extras)
+    return f"""You are an expert Iranian exam designer. Based on part {part_index} of {part_total}, generate exactly {q_count} high-level {difficulty} multiple-choice questions (4 options) in fluent {ln}.
+Include misconceptions as distractors. End with a detailed Answer Key explaining why correct is right and distractors wrong.
+Format in Markdown (NEVER Markdown tables). {extras_str}"""
 
 def build_philosophy_prompt(out_lang, part_index, part_total):
-    return (PHIL_TEMPLATE
-        .replace("__PI__", str(part_index))
-        .replace("__PT__", str(part_total))
-        .replace("__LN__", lang_name(out_lang)))
+    ln = lang_name(out_lang)
+    return f"""You are a world-class philosophy tutor. Respond ENTIRELY in {ln}. Based on part {part_index} of {part_total}, write a deep structured Markdown analysis:
+1. Main Thesis & Core Problem
+2. Key Concepts & Terms
+3. Arguments, Critiques & Internal Contradictions
+4. Relation to Hegel, Kant, Nietzsche, Deleuze, Foucault (when relevant)
+5. Three Reflective Questions"""
 
 # ------------------------------------------
-# UI
+# SIDEBAR & NAVIGATION
 # ------------------------------------------
-st.title("🏛️ Philo-AI")
-subtitle_dir = "rtl" if ui_lang == "fa" else "ltr"
-st.markdown(
-    f"<h4 style='color: #8a8d96; font-weight: 300; text-align: center !important; direction: {subtitle_dir};'>{T('subtitle')}</h4>",
-    unsafe_allow_html=True
-)
-
-if supabase_error:
-    dark_box(f"⚠️ {T('db_error')}: {supabase_error}", border_color="#F44336")
-if "db_last_error" in st.session_state:
-    dark_box(f"⚠️ {st.session_state['db_last_error']}", border_color="#ffd700")
-
-# Sidebar account
 st.sidebar.markdown(T("sidebar_account"))
-plan_align = "center"
 st.sidebar.markdown(
-    f"<div style='background:#1a1a1a; color:#4CAF50; border:1px solid #c6a87c; border-radius:8px; padding:8px; text-align:{plan_align}; font-weight:bold; direction:{dir_};'>{T('plan_free')}</div>",
+    f"<div style='background:#1a1a1a; color:#4CAF50; border:1px solid #c6a87c; border-radius:8px; padding:8px; text-align:center; font-weight:bold; direction:{dir_};'>{T('plan_free')}</div>",
     unsafe_allow_html=True
 )
 st.sidebar.progress(0.3)
 st.sidebar.caption(T("remaining"))
 st.sidebar.markdown("<hr>", unsafe_allow_html=True)
 
+page_view = st.sidebar.radio(
+    "🧭 View / نما",
+    ("workbench", "dashboard"),
+    format_func=lambda x: T("nav_workbench") if x == "workbench" else T("nav_dashboard")
+)
+
 mode = st.sidebar.radio(
     T("mode_label"),
-    ("Philosophy Mode", "Study Mode", "Teacher Mode"),
+    ("Study Mode", "Teacher Mode", "Philosophy Mode"),
     format_func=lambda x: MODE_DISPLAY[ui_lang][x]
 )
 
@@ -704,9 +887,8 @@ st.sidebar.markdown("---")
 st.sidebar.markdown(T("history_title"))
 history_items = get_history()
 if not history_items:
-    side_align = "right" if ui_lang == "fa" else "left"
     st.sidebar.markdown(
-        f"<div style='background:#1a1a1a; color:#cccccc; border:1px solid #333; border-radius:8px; padding:8px; text-align:{side_align}; direction:{dir_};'>{T('no_history')}</div>",
+        f"<div style='background:#1a1a1a; color:#cccccc; border:1px solid #333; border-radius:8px; padding:8px; text-align:{align}; direction:{dir_};'>{T('no_history')}</div>",
         unsafe_allow_html=True
     )
 else:
@@ -715,6 +897,123 @@ else:
         mode_disp = MODE_DISPLAY[ui_lang].get(item_mode, item_mode)
         if st.sidebar.button(f"🔹 {mode_disp} - {item_time}", key=item_id):
             st.session_state.selected_history_id = item_id
+            st.session_state["page_view_force"] = "workbench"
+
+# ------------------------------------------
+# DASHBOARD PAGE
+# ------------------------------------------
+if page_view == "dashboard":
+    st.title("🏛️ Philo-AI | " + T("dash_title"))
+    data = get_dashboard_data()
+    total_xp = data["total_xp"]
+    level = 1 + total_xp // 200
+    streak = data["streak"]
+    scores = data["scores"]
+    avg_score = round(sum(scores) / len(scores), 1) if scores else 0
+
+    today = today_str()
+    xp_today = sum(e["xp"] for e in data["events"] if e.get("date") == today)
+    daily_goal = 150
+    goal_pct = min(1.0, xp_today / daily_goal) if daily_goal else 0
+
+    c1, c2, c3, c4, c5 = st.columns(5)
+    c1.metric(T("dash_streak"), f"{streak} {T('dash_days')}")
+    c2.metric(T("dash_xp"), total_xp)
+    c3.metric(T("dash_level"), level)
+    c4.metric(T("dash_analyses"), data["analyses"])
+    c5.metric(T("dash_avg_score"), f"{avg_score}%")
+
+    st.markdown("---")
+    st.markdown(f"#### {T('dash_daily_goal')} ({xp_today}/{daily_goal} XP)")
+    st.progress(goal_pct)
+
+    # last 7 days chart in HTML bars
+    st.markdown(f"#### {T('dash_last7')}")
+    days = [datetime.date.today() - datetime.timedelta(days=i) for i in range(6, -1, -1)]
+    day_xp = {}
+    for d in days:
+        ds = d.strftime("%Y-%m-%d")
+        day_xp[ds] = sum(e["xp"] for e in data["events"] if e.get("date") == ds)
+    max_xp = max(day_xp.values()) or 1
+    bars_html = "<div style='display:flex; gap:10px; align-items:flex-end; height:140px; direction:ltr; padding:10px; background:#121212; border:1px solid #333; border-radius:10px;'>"
+    for d in days:
+        ds = d.strftime("%Y-%m-%d")
+        val = day_xp[ds]
+        h = int((val / max_xp) * 100)
+        label = d.strftime("%m/%d")
+        bars_html += (
+            f"<div style='flex:1; text-align:center; color:#fff; font-family:Tahoma;'>"
+            f"<div style='font-size:11px; color:#c6a87c; margin-bottom:4px;'>{val}</div>"
+            f"<div style='height:{max(6,h)}px; background:linear-gradient(180deg,#ffd700,#c6a87c); border-radius:6px 6px 0 0;'></div>"
+            f"<div style='font-size:11px; margin-top:4px;'>{label}</div></div>"
+        )
+    bars_html += "</div>"
+    st.markdown(bars_html, unsafe_allow_html=True)
+
+    # Badges
+    st.markdown(f"#### {T('dash_badges')}")
+    badges = []
+    if total_xp >= 50 or data["analyses"] >= 1:
+        badges.append(T("badge_1"))
+    if streak >= 3:
+        badges.append(T("badge_2"))
+    if total_xp >= 500:
+        badges.append(T("badge_3"))
+    if data["quizzes"] >= 3:
+        badges.append(T("badge_4"))
+    if level >= 5:
+        badges.append(T("badge_5"))
+    if not badges:
+        badges = ["—"]
+    dark_box(" &nbsp; ".join([f"<span style='border:1px solid #c6a87c; padding:6px 12px; border-radius:20px; margin:4px; display:inline-block;'>{b}</span>" for b in badges]))
+
+    # Subject mastery
+    st.markdown(f"#### {T('dash_subjects')}")
+    subj_xp = {}
+    for e in data["events"]:
+        s = e.get("subject") or "General"
+        subj_xp[s] = subj_xp.get(s, 0) + int(e.get("xp") or 0)
+    if not subj_xp:
+        dark_box(T("dash_no_subjects"))
+    else:
+        max_s = max(subj_xp.values()) or 1
+        for s, xp_val in sorted(subj_xp.items(), key=lambda x: -x[1])[:8]:
+            pct = min(1.0, xp_val / max_s)
+            st.markdown(f"<div style='color:#c6a87c; font-weight:bold; direction:{dir_};'>{s} — {xp_val} XP</div>", unsafe_allow_html=True)
+            st.progress(pct)
+
+    # Recent activity
+    st.markdown(f"#### {T('dash_recent')}")
+    events = sorted(data["events"], key=lambda x: x.get("timestamp", x.get("date", "")), reverse=True)[:12]
+    if not events:
+        dark_box(T("dash_no_log"))
+    else:
+        rows_html = ""
+        for e in events:
+            rows_html += (
+                f"<div style='border-bottom:1px solid #222; padding:8px 0; direction:{dir_}; text-align:{align};'>"
+                f"<strong>{e.get('event_type','')}</strong> | {e.get('subject','')} | +{e.get('xp',0)} XP | {e.get('date','')}"
+                f"</div>"
+            )
+        dark_box(rows_html)
+
+    st.caption(T("dash_hint_refresh"))
+    st.stop()
+
+# ------------------------------------------
+# WORKBENCH PAGE
+# ------------------------------------------
+st.title("🏛️ Philo-AI")
+subtitle_dir = "rtl" if ui_lang == "fa" else "ltr"
+st.markdown(
+    f"<h4 style='color: #8a8d96; font-weight: 300; text-align: center !important; direction: {subtitle_dir};'>{T('subtitle')}</h4>",
+    unsafe_allow_html=True
+)
+
+if supabase_error:
+    dark_box(f"⚠️ {T('db_error')}: {supabase_error}", border_color="#F44336")
+if "db_last_error" in st.session_state:
+    dark_box(f"⚠️ {st.session_state['db_last_error']}", border_color="#ffd700")
 
 api_key = os.environ.get("GEMINI_API_KEY")
 
@@ -722,7 +1021,6 @@ if not api_key:
     dark_box("❌ GEMINI_API_KEY not found in Secrets.", border_color="#F44336")
 else:
     genai.configure(api_key=api_key)
-
     MODEL_CHAIN = [
         ("gemini-3.5-flash-lite", 45),
         ("gemini-2.0-flash", 45),
@@ -742,19 +1040,38 @@ else:
 
     with col1:
         st.markdown(T("input_title"))
-        source_text = st.text_area(T("paste_label"), height=250)
+        subject_input = st.text_input(T("subject_label"), placeholder=T("subject_placeholder"))
+        source_text = st.text_area(T("paste_label"), height=220)
 
         study_output_type = "study_guide"
         if mode == "Study Mode":
             study_output_type = st.radio(
                 T("output_type_label"),
-                ("study_guide", "quiz"),
+                ("study_guide", "quiz", "flashcards", "worked", "plan7"),
                 format_func=lambda x: OUT_DISPLAY[ui_lang][x]
             )
 
         total_q_select = 20
+        difficulty = "balanced"
+        lesson_plan_on = False
+        rubric_on = False
+        print_header_on = False
+
         if mode == "Teacher Mode":
             total_q_select = st.selectbox(T("total_questions_label"), (10, 20, 30), index=1)
+            difficulty = st.selectbox(
+                T("difficulty_label"),
+                ("balanced", "exam", "conceptual"),
+                format_func=lambda x: {
+                    "balanced": T("diff_balanced"),
+                    "exam": T("diff_exam"),
+                    "conceptual": T("diff_conceptual"),
+                }[x]
+            )
+            st.markdown(f"**{T('teacher_extras_label')}**")
+            lesson_plan_on = st.checkbox(T("t_lesson_plan"), value=True)
+            rubric_on = st.checkbox(T("t_rubric"), value=True)
+            print_header_on = st.checkbox(T("t_print_header"), value=True)
 
         uploaded_pdf = st.file_uploader(T("upload_label"), type="pdf")
         analyze_btn = st.button(T("analyze_btn"))
@@ -765,27 +1082,18 @@ else:
         if "selected_history_id" in st.session_state:
             item_id = st.session_state.selected_history_id
             db_item = get_history_item(item_id)
-
             if db_item:
                 db_mode, db_content = db_item
                 db_mode_disp = MODE_DISPLAY[ui_lang].get(db_mode, db_mode)
                 dark_box(f"📜 {T('history_showing')} <strong>{db_mode_disp}</strong>")
-
                 content_is_html = db_content.strip().startswith(("<!DOCTYPE", "<html", "<div"))
                 if content_is_html:
                     components.html(db_content, height=800, scrolling=True)
-                    dl_label = T("download_html")
-                    dl_name = "history_output.html"
-                    dl_mime = "text/html"
+                    st.download_button(T("download_html"), data=db_content, file_name="history_output.html", mime="text/html")
                 else:
                     hist_lang = detect_text_language(db_content)
                     components.html(md_to_dark_html(db_content, title=db_mode_disp, lang=hist_lang), height=800, scrolling=True)
-                    dl_label = T("download_md")
-                    dl_name = "history_output.md"
-                    dl_mime = "text/markdown"
-
-                st.download_button(dl_label, data=db_content, file_name=dl_name, mime=dl_mime)
-
+                    st.download_button(T("download_md"), data=db_content, file_name="history_output.md", mime="text/markdown")
             if st.button(T("close_history")):
                 del st.session_state.selected_history_id
                 st.rerun()
@@ -809,9 +1117,7 @@ else:
             else:
                 detected_lang = detect_text_language(final_text)
                 out_lang = detected_lang if out_lang_choice == "auto" else out_lang_choice
-
                 past_memory = get_memory_context()
-
                 chunks = chunk_text(final_text, max_chars=11000, overlap_chars=400)
                 total_chunks = len(chunks)
 
@@ -819,17 +1125,15 @@ else:
                     per_chunk_q = max(2, round(total_q_select / total_chunks))
                 elif mode == "Study Mode" and study_output_type == "quiz":
                     per_chunk_q = max(2, round(5 / total_chunks))
-                elif mode == "Study Mode":
+                elif mode == "Study Mode" and study_output_type == "study_guide":
                     per_chunk_q = max(1, round(3 / total_chunks))
                 else:
                     per_chunk_q = 3
 
-                inp_disp = LANG_UI[ui_lang][detected_lang]
-                out_disp = LANG_UI[ui_lang][out_lang]
                 dark_box(
                     T("chunk_info", chars=len(final_text), parts=total_chunks)
                     + " | "
-                    + T("input_lang_info", inp=inp_disp, out=out_disp)
+                    + T("input_lang_info", inp=LANG_UI[ui_lang][detected_lang], out=LANG_UI[ui_lang][out_lang])
                 )
 
                 exhausted_models = set()
@@ -841,7 +1145,6 @@ else:
                         with exhausted_lock:
                             if model_name in exhausted_models:
                                 continue
-
                         try:
                             m = genai.GenerativeModel(model_name)
                             resp = m.generate_content(
@@ -858,37 +1161,43 @@ else:
                                     exhausted_models.add(model_name)
                                 continue
                             raise e
-
-                    raise Exception(f"All models exhausted/failed. Last error: {last_err}")
+                    raise Exception(f"All models failed. Last error: {last_err}")
 
                 def process_chunk(chunk_data):
                     i, chunk = chunk_data
-                    part_index = i + 1
-                    part_total = total_chunks
+                    pi, pt = i + 1, total_chunks
                     try:
                         if mode == "Study Mode":
                             if study_output_type == "quiz":
-                                base_prompt = build_quiz_prompt(out_lang, part_index, part_total, per_chunk_q)
+                                base_prompt = build_quiz_prompt(out_lang, pi, pt, per_chunk_q)
+                            elif study_output_type == "flashcards":
+                                base_prompt = build_flashcards_prompt(out_lang, pi, pt)
+                            elif study_output_type == "worked":
+                                base_prompt = build_worked_prompt(out_lang, pi, pt)
+                            elif study_output_type == "plan7":
+                                base_prompt = build_plan7_prompt(out_lang, pi, pt)
                             else:
-                                base_prompt = build_study_prompt(out_lang, part_index, part_total, per_chunk_q)
+                                base_prompt = build_study_prompt(out_lang, pi, pt, per_chunk_q)
                         elif mode == "Teacher Mode":
-                            base_prompt = build_teacher_prompt(out_lang, part_index, part_total, per_chunk_q)
+                            base_prompt = build_teacher_prompt(
+                                out_lang, pi, pt, per_chunk_q, difficulty,
+                                lesson_plan_on, rubric_on, print_header_on
+                            )
                         else:
-                            base_prompt = build_philosophy_prompt(out_lang, part_index, part_total)
+                            base_prompt = build_philosophy_prompt(out_lang, pi, pt)
 
                         if past_memory:
-                            base_prompt += f"\n\n[System memory - keep in mind]:\n{past_memory}"
+                            base_prompt += f"\n\n[System memory]:\n{past_memory}"
 
-                        full_prompt = f"{base_prompt}\n\nText (part {part_index} of {part_total}):\n{chunk}"
+                        full_prompt = f"{base_prompt}\n\nText (part {pi} of {pt}):\n{chunk}"
                         text_out, used_model = generate_with_fallback(full_prompt)
                         return i, text_out, used_model, None
                     except Exception as e:
-                        return i, None, None, f"Part {part_index} error: {str(e)}"
+                        return i, None, None, f"Part {pi} error: {str(e)}"
 
                 progress_bar = st.progress(0)
                 status_text = st.empty()
                 start_all = time.time()
-
                 results = [None] * total_chunks
                 errors = []
                 used_models = set()
@@ -926,30 +1235,34 @@ else:
 
                 if used_models:
                     dark_box(T("models_used", models=", ".join(used_models), sec=total_elapsed))
-
                 if errors:
                     dark_box("❌ " + "<br>".join(errors), border_color="#F44336")
 
                 combined_response_text = "\n".join([r for r in results if r])
-
                 if not combined_response_text.strip():
-                    dark_box("❌ No response received from AI.", border_color="#F44336")
+                    dark_box("❌ No response received.", border_color="#F44336")
                 else:
                     response_text = (
                         combined_response_text
-                        .replace(r'\times', '×')
-                        .replace(r'\mu', 'μ')
-                        .replace(r'\sin', 'sin')
-                        .replace(r'\cos', 'cos')
-                        .replace(r'\theta', 'θ')
-                        .replace(r'\frac', '')
-                        .replace(r'\rightleftharpoons', '⇌')
-                        .replace(r'\leftrightharpoons', '⇌')
-                        .replace(r'\Delta', 'Δ')
-                        .replace('\\', '')
+                        .replace(r'\times', '×').replace(r'\mu', 'μ').replace(r'\sin', 'sin')
+                        .replace(r'\cos', 'cos').replace(r'\theta', 'θ').replace(r'\frac', '')
+                        .replace(r'\rightleftharpoons', '⇌').replace(r'\leftrightharpoons', '⇌')
+                        .replace(r'\Delta', 'Δ').replace('\\', '')
                     )
 
-                    dark_box(T("success_analysis", sec=total_elapsed), border_color="#4CAF50")
+                    # Log XP & Streak
+                    xp_award = 50 + min(100, total_chunks * 15)
+                    if mode == "Teacher Mode":
+                        xp_award += 30
+                    subj_clean = subject_input.strip() or (mode + " / General")
+                    log_progress_event(
+                        event_type="teacher_analysis" if mode == "Teacher Mode" else "analysis",
+                        xp=xp_award,
+                        subject=subj_clean,
+                        details=f"{mode} - {total_chunks} parts - {len(final_text)} chars"
+                    )
+
+                    dark_box(T("success_analysis", sec=total_elapsed) + f" (+{xp_award} XP)", border_color="#4CAF50")
                     st.markdown(T("view_output_header"))
 
                     if mode == "Study Mode" and study_output_type == "study_guide":
@@ -972,14 +1285,64 @@ else:
                         st.download_button(T("dl_quiz_html"), data=final_html, file_name="quiz.html", mime="text/html")
                         save_to_history("Study Mode", final_html)
 
+                        # Quick score logger
+                        with st.expander(T("quick_score_title"), expanded=True):
+                            score_val = st.slider(T("quick_score_label"), 0, 100, 75, 5)
+                            if st.button(T("log_score_btn"), key="log_quiz_score_btn"):
+                                q_xp = 20 + int(score_val * 1.5)
+                                log_progress_event("quiz_score", q_xp, subject=subj_clean, score=score_val, details=f"Quiz score {score_val}%")
+                                dark_box(T("score_saved", xp=q_xp), border_color="#4CAF50")
+
+                    elif mode == "Study Mode" and study_output_type == "flashcards":
+                        clean_text = re.sub(r'```html\n?', '', response_text)
+                        clean_text = re.sub(r'```\n?', '', clean_text)
+                        final_html = wrap_dark_html(clean_text, title=T("title_cards"), lang=out_lang)
+                        components.html(final_html, height=650, scrolling=True)
+                        st.download_button(T("dl_study_html"), data=final_html, file_name="flashcards.html", mime="text/html")
+                        save_to_history("Study Mode", final_html)
+
+                    elif mode == "Study Mode" and study_output_type in ("worked", "plan7"):
+                        clean_text = re.sub(r'```html\n?', '', response_text)
+                        clean_text = re.sub(r'```\n?', '', clean_text)
+                        title = T("title_study") if study_output_type == "worked" else "7-Day Plan"
+                        final_html = wrap_dark_html(clean_text, title=title, lang=out_lang)
+                        components.html(final_html, height=650, scrolling=True)
+                        st.download_button(T("dl_study_html"), data=final_html, file_name=f"{study_output_type}.html", mime="text/html")
+                        save_to_history("Study Mode", final_html)
+
                     elif mode == "Teacher Mode":
                         clean_response = re.sub(r'```markdown\n?', '', response_text)
                         clean_response = re.sub(r'```\n?', '', clean_response)
-                        final_html = md_to_dark_html(clean_response, title=T("title_teacher", n=total_q_select), lang=out_lang)
+                        # If print header HTML requested, prepend raw HTML block
+                        if print_header_on:
+                            hdr_lbl = "نام دانش‌آموز" if out_lang == "fa" else "Student Name"
+                            cls_lbl = "کلاس" if out_lang == "fa" else "Class"
+                            dt_lbl = "تاریخ" if out_lang == "fa" else "Date"
+                            dur_lbl = "مدت آزمون: ۶۰ دقیقه" if out_lang == "fa" else "Duration: 60 min"
+                            score_lbl = "نمره" if out_lang == "fa" else "Score"
+                            header_html = (
+                                f"<div class='exam-header'>"
+                                f"<strong>{hdr_lbl}:</strong> ________________ &nbsp;&nbsp; "
+                                f"<strong>{cls_lbl}:</strong> ________ &nbsp;&nbsp; "
+                                f"<strong>{dt_lbl}:</strong> ________<br>"
+                                f"<strong>{dur_lbl}</strong> &nbsp;|&nbsp; <strong>{score_lbl}:</strong> ____ / {total_q_select}"
+                                f"</div><br>"
+                            )
+                            body_html = header_html + markdown.markdown(clean_response, extensions=['extra', 'nl2br', 'sane_lists'])
+                            final_html = wrap_dark_html(body_html, title=T("title_teacher", n=total_q_select), lang=out_lang)
+                        else:
+                            final_html = md_to_dark_html(clean_response, title=T("title_teacher", n=total_q_select), lang=out_lang)
                         components.html(final_html, height=650, scrolling=True)
                         st.download_button(T("dl_teacher_html"), data=final_html, file_name="teacher_exam.html", mime="text/html")
                         st.download_button(T("dl_teacher_md"), data=clean_response, file_name="teacher_exam.md", mime="text/markdown")
                         save_to_history("Teacher Mode", final_html)
+
+                        with st.expander(T("quick_score_title"), expanded=True):
+                            score_val = st.slider(T("quick_score_label"), 0, 100, 70, 5, key="teacher_score_slider")
+                            if st.button(T("log_score_btn"), key="log_teacher_score_btn"):
+                                q_xp = 25 + int(score_val * 1.5)
+                                log_progress_event("quiz_score", q_xp, subject=subj_clean, score=score_val, details=f"Teacher exam score {score_val}%")
+                                dark_box(T("score_saved", xp=q_xp), border_color="#4CAF50")
 
                     else:
                         clean_response = re.sub(r'```markdown\n?', '', response_text)
@@ -991,7 +1354,7 @@ else:
 
                     with st.spinner(T("memory_spinner")):
                         try:
-                            mem_prompt = f"Write a 2-line summary of the following analysis for system memory:\n{combined_response_text[:3000]}"
+                            mem_prompt = f"Write a 2-line summary for system memory:\n{combined_response_text[:3000]}"
                             mem_text, _ = generate_with_fallback(mem_prompt)
                             save_memory(mem_text.strip())
                         except Exception:
