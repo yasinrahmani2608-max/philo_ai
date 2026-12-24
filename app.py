@@ -19,7 +19,7 @@ from supabase import create_client
 st.set_page_config(page_title="Philo-AI | Pro", page_icon="🏛️", layout="wide")
 
 # ------------------------------------------
-# LANGUAGE HELPERS
+# LANGUAGE HELPERS (IMPROVED)
 # ------------------------------------------
 def detect_browser_ui_lang():
     try:
@@ -36,16 +36,22 @@ def detect_browser_ui_lang():
     return "en"
 
 def detect_text_language(text):
-    sample = text[:5000]
+    sample = text[:20000]
     fa_count = len(re.findall(r'[\u0600-\u06FF]', sample))
     en_count = len(re.findall(r'[A-Za-z]', sample))
-    if fa_count > en_count and fa_count > 15:
-        return "fa"
-    if en_count > fa_count and en_count > 15:
-        return "en"
-    if fa_count == 0 and en_count == 0:
+    total = fa_count + en_count
+    if total == 0:
         return globals().get("APP_LANG", "en")
-    return "fa" if fa_count >= en_count else "en"
+    ratio_fa = fa_count / total
+    if fa_count >= 20 and ratio_fa >= 0.10:
+        return "fa"
+    if en_count >= 20 and ratio_fa < 0.10:
+        return "en"
+    if fa_count > en_count:
+        return "fa"
+    if en_count > fa_count:
+        return "en"
+    return globals().get("APP_LANG", "en")
 
 def lang_name(code):
     return "Persian (Farsi)" if code == "fa" else "English"
@@ -134,7 +140,8 @@ UI = {
         "analyze_btn": "Run Pro Engine 🚀",
         "output_title": "### 🦉 Analysis & Output",
         "history_showing": "Showing history:",
-        "close_history": "Close history & return",
+        "close_history": "⬅️ Back to Main Workbench",
+        "side_back_btn": "⬅️ Back to Main Page",
         "download_html": "📥 Download HTML",
         "download_md": "📥 Download Markdown",
         "no_text_warn": "No valid text found. If scanned PDF, paste text manually.",
@@ -224,7 +231,8 @@ UI = {
         "analyze_btn": "اجرای موتور تخصصی 🚀",
         "output_title": "### 🦉 تحلیل و خروجی",
         "history_showing": "در حال نمایش تاریخچه:",
-        "close_history": "بستن تاریخچه و بازگشت",
+        "close_history": "⬅️ بازگشت به کارگاه اصلی",
+        "side_back_btn": "⬅️ بازگشت به صفحه اصلی",
         "download_html": "📥 دانلود فایل (HTML)",
         "download_md": "📥 دانلود متن خام (Markdown)",
         "no_text_warn": "متن معتبری پیدا نشد. اگر PDF اسکن‌شده است، متن را پیست کن.",
@@ -684,7 +692,7 @@ def md_to_dark_html(md_text, title="Philo-AI", lang="fa"):
     return wrap_dark_html(html_body, title=title, lang=lang)
 
 # ------------------------------------------
-# LEVEL / PROMPT HELPERS
+# LEVEL / PROMPT HELPERS (STRICT LANGUAGE)
 # ------------------------------------------
 def resolve_level(level_choice, detected_lang):
     if level_choice and level_choice != "auto":
@@ -723,13 +731,18 @@ def build_study_prompt(out_lang, part_index, part_total, quiz_count, level):
         '</div>.'
     )
     ex_det = (
-        f'<details><summary style="cursor: pointer; color: gold;">Show Correct Answer</summary>'
-        f'<p>Correct Answer: <span style="color: #4CAF50; font-weight: bold;">(correct option text)</span></p>'
-        f'<p>Wrong Options: <span style="color: #F44336;">(wrong options)</span></p></details>.'
+        '<details><summary style="cursor: pointer; color: gold;">Show Correct Answer</summary>'
+        '<p>Correct Answer: <span style="color: #4CAF50; font-weight: bold;">(correct option text)</span></p>'
+        '<p>Wrong Options: <span style="color: #F44336;">(wrong options)</span></p></details>.'
+    )
+    strict_note = (
+        "CRITICAL LANGUAGE RULE: Write ALL output text, headings, bullets, and explanations strictly in fluent Persian (فارسی روان). Even if the source text contains English scientific terms/acronyms (like DNA, RNA, mRNA, introns, exons), translate and explain everything in Persian."
+        if out_lang == "fa" else
+        "CRITICAL LANGUAGE RULE: Write ALL output strictly in fluent English."
     )
     return (
         f"You are a brilliant, no-nonsense {role}. Simplify the text into fluent {ln} for the target level. "
-        f"CRITICAL: This is part {part_index} of {part_total}. Analyze ONLY this part. Write ALL output in {ln}.\n"
+        f"CRITICAL: This is part {part_index} of {part_total}. Analyze ONLY this part. {strict_note}\n"
         f"Use HTML with sections: <h3>{h['summary']}</h3>, <h3>{h['defs']}</h3>, <h3>{h['traps']}</h3>, "
         f"<h3>{h['mnemonic']}</h3>, <h3>{h['quiz']}</h3> (exactly {quiz_count} MCQs, 4 options).\n"
         "NO LATEX. NO MARKDOWN TABLES. NO JSON. Raw valid HTML tags only, no ```html fences.\n"
@@ -748,7 +761,13 @@ def build_quiz_json_prompt(out_lang, part_index, part_total, quiz_count, level, 
     if avoid_stems:
         avoid_list = "\n".join([f"- {s}" for s in avoid_stems[:30]])
         avoid_str = f"\nDO NOT repeat or paraphrase any of these already-generated question stems:\n{avoid_list}\n"
+    strict_note = (
+        "Write ALL question text, options, and explanation strictly in fluent Persian (فارسی روان). Do not switch to English even if source has English acronyms."
+        if out_lang == "fa" else
+        "Write ALL question text, options, and explanation strictly in fluent English."
+    )
     return f"""You are a strict exam generator. Based ONLY on the provided text (part {part_index} of {part_total}), create exactly {quiz_count} high-quality multiple-choice questions at {lvl_desc} in fluent {ln}.
+{strict_note}
 Return ONLY a valid JSON object (no markdown fences, no commentary, no HTML) with this exact schema:
 {{
   "questions": [
@@ -767,15 +786,26 @@ CRITICAL RULES:
 - Output ONLY the raw JSON object.{avoid_str}"""
 
 def build_flashcards_prompt(out_lang, part_index, part_total):
-    ln = lang_name(out_lang)
-    return f"""Create 8 high-yield flashcards from part {part_index} of {part_total} in fluent {ln}.
+    if out_lang == "fa":
+        return f"""از بخش {part_index} از {part_total}، دقیقاً ۸ فلش‌کارت کلیدی و امتحانی بساز.
+CRITICAL: کل خروجی، سؤال‌ها، پاسخ‌ها و عنوان‌ها MUST کاملاً به زبان فارسی روان باشد؛ حتی اگر متن مبدأ اصطلاحات انگلیسی مثل DNA/RNA دارد، توضیح‌ها را فارسی بنویس.
+فقط HTML خالص تولید کن (بدون ```html). هر کارت دقیقاً به این شکل:
+<div class="flash-card"><h4>پرسش: ...</h4><details><summary>نمایش پاسخ</summary><p>پاسخ: ...</p></details></div>
+شامل تعاریف کلیدی، فرمول‌ها (بدون LaTeX؛ از θ، π، √، ^ استفاده کن) و تله‌های رایج. پاسخ‌ها کوتاه و دقیق باشند."""
+    return f"""Create 8 high-yield flashcards from part {part_index} of {part_total} in fluent English.
 Output raw HTML only (no ```html fences). Each card as:
 <div class="flash-card"><h4>Q: ...</h4><details><summary>Show Answer</summary><p>A: ...</p></details></div>
 Include key definitions, formulas (no LaTeX, use Unicode θ, π, √, ^), and common traps. Keep answers concise."""
 
 def build_worked_prompt(out_lang, part_index, part_total):
-    ln = lang_name(out_lang)
-    return f"""You are an elite problem-solving tutor. For part {part_index} of {part_total}, write in fluent {ln}:
+    if out_lang == "fa":
+        return f"""تو یک مدرس نخبه حل مسئله هستی. برای بخش {part_index} از {part_total}، خروجی را کاملاً به زبان فارسی روان بنویس (حتی اگر متن منبع اصطلاح انگلیسی دارد):
+<h3>۱. مفاهیم اصلی استفاده‌شده</h3>
+<h3>۲. سه مثال حل‌شده گام‌به‌گام</h3> (صورت مسئله، استدلال مرحله‌به‌مرحله، پاسخ نهایی)
+<h3>۳. اشتباهات رایج و اصلاح آن‌ها</h3>
+<h3>۴. دو تمرین برای حل با پاسخ مخفی</h3> (با استفاده از <details><summary>نمایش راه‌حل</summary>...</details>)
+بدون LaTeX، بدون جدول مارک‌داون، فقط تگ‌های HTML خالص (بدون ```html)."""
+    return f"""You are an elite problem-solving tutor. For part {part_index} of {part_total}, write in fluent English:
 <h3>1. Core Concepts Used</h3>
 <h3>2. 3 Worked Step-by-Step Examples</h3> (problem statement, step-by-step reasoning, final answer)
 <h3>3. Common Mistakes & Fixes</h3>
@@ -783,10 +813,12 @@ def build_worked_prompt(out_lang, part_index, part_total):
 NO LATEX, no markdown tables, raw HTML tags only (no ```html)."""
 
 def build_plan7_prompt(out_lang, part_index, part_total):
-    ln = lang_name(out_lang)
-    return f"""Create a tight 7-day study plan based on part {part_index} of {part_total} in fluent {ln}.
-Use HTML <ul><li> per day (Day 1..Day 7), daily 45-min breakdown: review, active recall, quiz, weak points.
-No tables, no LaTeX, raw HTML only, no ```html fences."""
+    if out_lang == "fa":
+        return f"""یک برنامه مطالعه فشرده و دقیق ۷ روزه بر اساس بخش {part_index} از {part_total} بنویس.
+CRITICAL: تمام خروجی، تیترها، روزها و توضیحات MUST کاملاً به زبان فارسی روان باشد؛ حتی اگر متن منبع اصطلاحات انگلیسی مثل DNA، RNA، introns یا exons دارد، توضیحات و برنامه را کامل فارسی بنویس و نام روزها را «روز ۱» تا «روز ۷» بگذار.
+ساختار: HTML خالص (بدون ```html). برای هر روز با <ul><li> تقسیم ۴۵ دقیقه‌ای (مرور، یادآوری فعال، آزمونک، نقاط ضعف) را بیاور. جدول و LaTeX ممنوع."""
+    return f"""Create a tight 7-day study plan based on part {part_index} of {part_total} in fluent English.
+Output raw HTML only (no ```html fences). Use <ul><li> per day (Day 1..Day 7), daily 45-min breakdown: review, active recall, quiz, weak points. No tables, no LaTeX."""
 
 def build_teacher_prompt(out_lang, part_index, part_total, q_count, difficulty, lesson_plan, rubric, print_header, level):
     ln = lang_name(out_lang)
@@ -799,13 +831,24 @@ def build_teacher_prompt(out_lang, part_index, part_total, q_count, difficulty, 
     if rubric:
         extras.append("At the end add '<h2>Grading Rubric & Time Allocation</h2>' with points per question and difficulty tag.")
     extras_str = " ".join(extras)
+    strict_note = (
+        "Write ALL questions, options, answer key, lesson plan, and rubric strictly in fluent Persian (فارسی روان)."
+        if out_lang == "fa" else
+        "Write ALL content strictly in fluent English."
+    )
     return f"""You are an {role}. Based on part {part_index} of {part_total}, generate exactly {q_count} high-level {difficulty} multiple-choice questions (4 options) in fluent {ln}.
+{strict_note}
 Include misconceptions as distractors. End with a detailed Answer Key explaining why correct is right and distractors wrong.
 Format in Markdown (NEVER Markdown tables). {extras_str}"""
 
 def build_philosophy_prompt(out_lang, part_index, part_total):
     ln = lang_name(out_lang)
-    return f"""You are a world-class philosophy tutor. Respond ENTIRELY in {ln}. Based on part {part_index} of {part_total}, write a deep structured Markdown analysis:
+    strict_note = (
+        "Respond ENTIRELY in fluent Persian (فارسی روان)."
+        if out_lang == "fa" else
+        "Respond ENTIRELY in fluent English."
+    )
+    return f"""You are a world-class philosophy tutor. {strict_note} Based on part {part_index} of {part_total}, write a deep structured Markdown analysis:
 1. Main Thesis & Core Problem
 2. Key Concepts & Terms
 3. Arguments, Critiques & Internal Contradictions
@@ -822,7 +865,7 @@ def clean_option_text(s):
 
 def _parse_correct_index(corr, opts_clean):
     if isinstance(corr, bool):
-        return 0 if corr else 0
+        return 0
     if isinstance(corr, int):
         return corr if 0 <= corr <= 3 else (corr - 1 if 1 <= corr <= 4 else 0)
     if isinstance(corr, str):
@@ -843,7 +886,6 @@ def _parse_correct_index(corr, opts_clean):
             return 2
         if c in ("4", "گزینه 4", "گزینه ۴", "option 4"):
             return 3
-        # if string matches option text
         for idx, o in enumerate(opts_clean):
             if c == o.lower():
                 return idx
@@ -863,7 +905,6 @@ def parse_questions_json(raw_text):
     txt = re.sub(r'```', '', txt).strip()
 
     data = None
-    # Try direct object or array
     start_obj = txt.find('{')
     start_arr = txt.find('[')
     candidates = []
@@ -890,7 +931,6 @@ def parse_questions_json(raw_text):
         if data:
             break
 
-    # Fallback: extract individual {...} blocks containing "question" and "options"
     if not data:
         blocks = re.findall(r'\{[^{}]*"question"[^{}]*"options"[\s\S]*?\}', txt)
         qlist_raw = []
@@ -988,6 +1028,13 @@ out_lang_choice = st.sidebar.selectbox(
 
 st.sidebar.markdown("---")
 st.sidebar.markdown(T("history_title"))
+
+# Sidebar quick back button if history is selected
+if "selected_history_id" in st.session_state:
+    if st.sidebar.button(T("side_back_btn"), type="primary", key="side_back_btn"):
+        del st.session_state.selected_history_id
+        st.rerun()
+
 history_items = get_history()
 if not history_items:
     st.sidebar.markdown(
@@ -998,8 +1045,14 @@ else:
     for item in history_items:
         item_id, item_mode, item_time = item
         mode_disp = MODE_DISPLAY[ui_lang].get(item_mode, item_mode)
-        if st.sidebar.button(f"🔹 {mode_disp} - {item_time}", key=item_id):
-            st.session_state.selected_history_id = item_id
+        is_selected = st.session_state.get("selected_history_id") == item_id
+        prefix = "✅ " if is_selected else "🔹 "
+        if st.sidebar.button(f"{prefix}{mode_disp} - {item_time}", key=item_id):
+            if is_selected:
+                del st.session_state.selected_history_id
+            else:
+                st.session_state.selected_history_id = item_id
+            st.rerun()
 
 # ------------------------------------------
 # DASHBOARD PAGE
@@ -1209,6 +1262,11 @@ else:
         st.markdown(T("output_title"))
 
         if "selected_history_id" in st.session_state:
+            # TOP BACK BUTTON (always visible before iframe)
+            if st.button(T("close_history"), type="primary", key="top_back_btn"):
+                del st.session_state.selected_history_id
+                st.rerun()
+
             item_id = st.session_state.selected_history_id
             db_item = get_history_item(item_id)
             if db_item:
@@ -1217,13 +1275,14 @@ else:
                 dark_box(f"📜 {T('history_showing')} <strong>{db_mode_disp}</strong>")
                 content_is_html = db_content.strip().startswith(("<!DOCTYPE", "<html", "<div"))
                 if content_is_html:
-                    components.html(db_content, height=800, scrolling=True)
+                    components.html(db_content, height=600, scrolling=True)
                     st.download_button(T("download_html"), data=db_content, file_name="history_output.html", mime="text/html")
                 else:
                     hist_lang = detect_text_language(db_content)
-                    components.html(md_to_dark_html(db_content, title=db_mode_disp, lang=hist_lang), height=800, scrolling=True)
+                    components.html(md_to_dark_html(db_content, title=db_mode_disp, lang=hist_lang), height=600, scrolling=True)
                     st.download_button(T("download_md"), data=db_content, file_name="history_output.md", mime="text/markdown")
-            if st.button(T("close_history"), key="close_hist_btn"):
+
+            if st.button(T("close_history"), key="bottom_back_btn"):
                 del st.session_state.selected_history_id
                 st.rerun()
 
@@ -1254,7 +1313,6 @@ else:
 
                 raw_chunks = chunk_text(final_text, max_chars=11000, overlap_chars=400)
 
-                # For interactive quiz: don't hammer 20 chunks if user only asked 5 questions.
                 if is_interactive_quiz:
                     if len(raw_chunks) > quiz_q_select:
                         chunks = pick_even_chunks(raw_chunks, quiz_q_select)
@@ -1265,7 +1323,6 @@ else:
 
                 total_chunks = len(chunks)
 
-                # Exact question distribution across chunks
                 if is_interactive_quiz:
                     base_q = quiz_q_select // total_chunks
                     rem_q = quiz_q_select % total_chunks
@@ -1376,9 +1433,7 @@ else:
                         .replace(r'\Delta', 'Δ').replace('\\', '')
                     )
 
-                    # ==========================================
-                    # INTERACTIVE QUIZ MODE (+ AUTO TOP-UP)
-                    # ==========================================
+                    # INTERACTIVE QUIZ MODE
                     if is_interactive_quiz:
                         all_questions = []
                         for r in results:
@@ -1386,7 +1441,6 @@ else:
                                 all_questions.extend(parse_questions_json(r))
                         all_questions = dedupe_questions(all_questions)
 
-                        # Top-up loop if fewer than requested
                         topup_attempt = 0
                         while len(all_questions) < quiz_q_select and topup_attempt < 3:
                             missing = quiz_q_select - len(all_questions)
@@ -1444,9 +1498,7 @@ else:
                             ]) + "</ol>"
                             save_to_history("Study Mode", wrap_dark_html(summary_html, title=T("title_quiz"), lang=out_lang))
 
-                    # ==========================================
                     # OTHER MODES
-                    # ==========================================
                     else:
                         xp_award = 50 + min(100, total_chunks * 15)
                         if mode == "Teacher Mode":
@@ -1479,7 +1531,7 @@ else:
                         elif mode == "Study Mode" and study_output_type in ("worked", "plan7"):
                             clean_text = re.sub(r'```html\n?', '', response_text)
                             clean_text = re.sub(r'```\n?', '', clean_text)
-                            title = T("title_study") if study_output_type == "worked" else "7-Day Plan"
+                            title = T("title_study") if study_output_type == "worked" else ("برنامه مرور ۷ روزه" if out_lang == "fa" else "7-Day Plan")
                             final_html = wrap_dark_html(clean_text, title=title, lang=out_lang)
                             components.html(final_html, height=650, scrolling=True)
                             st.download_button(T("dl_study_html"), data=final_html, file_name=f"{study_output_type}.html", mime="text/html")
